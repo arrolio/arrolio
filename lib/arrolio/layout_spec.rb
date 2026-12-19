@@ -8,15 +8,18 @@ module Arrolio
     autoload :ScaleLength, 'arrolio/layout_spec/scale_length'
     autoload :Region, 'arrolio/layout_spec/region'
     autoload :Flow, 'arrolio/layout_spec/flow'
+    autoload :LaneSpec, 'arrolio/layout_spec/lane_spec'
+    autoload :Layer, 'arrolio/layout_spec/layer'
     autoload :Loader, 'arrolio/layout_spec/loader'
 
     attr_reader :page_templates, :default_page_template, :styles, :flows,
                 :font_paths, :header_footer_config, :cover_logo_config,
-                :font_manifest_config
+                :font_manifest_config, :annotation_lanes, :layers
 
     def initialize(page_templates:, default_page_template:,
                    styles:, flows: {}, font_paths: {},
-                   header_footer: {}, cover_logo: {}, font_manifest: {})
+                   header_footer: {}, cover_logo: {}, font_manifest: {},
+                   annotation_lanes: {}, layers: [])
       @font_paths = font_paths.transform_keys(&:to_s).freeze
       @page_templates = page_templates.transform_keys(&:to_sym).freeze
       @default_page_template = default_page_template.to_sym
@@ -25,6 +28,8 @@ module Arrolio
       @header_footer_config = (header_footer || {}).freeze
       @cover_logo_config = (cover_logo || {}).freeze
       @font_manifest_config = (font_manifest || {}).freeze
+      @annotation_lanes = (annotation_lanes || {}).transform_keys(&:to_s).freeze
+      @layers = Array(layers).freeze
       validate!
       freeze
     end
@@ -45,6 +50,10 @@ module Arrolio
       @flows[name.to_sym]
     end
 
+    def lane_for(kind)
+      @annotation_lanes[kind.to_s]
+    end
+
     def ==(other)
       other.is_a?(self.class) &&
         page_templates == other.page_templates &&
@@ -53,14 +62,17 @@ module Arrolio
         flows == other.flows &&
         header_footer_config == other.header_footer_config &&
         cover_logo_config == other.cover_logo_config &&
-        font_manifest_config == other.font_manifest_config
+        font_manifest_config == other.font_manifest_config &&
+        annotation_lanes == other.annotation_lanes &&
+        layers == other.layers
     end
 
     alias eql? ==
 
     def hash
       [self.class, page_templates, default_page_template, styles, flows,
-       header_footer_config, cover_logo_config, font_manifest_config].hash
+       header_footer_config, cover_logo_config, font_manifest_config,
+       annotation_lanes, layers].hash
     end
 
     private

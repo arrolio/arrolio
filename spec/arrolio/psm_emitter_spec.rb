@@ -45,6 +45,22 @@ RSpec.describe Arrolio::Psm::Emitter do
                               regions: { body: region })
   end
 
+  def footnote_page(footnote)
+    region = Arrolio::Output::Region.new(
+      name: :body, x: 50, y: 50, width: 495, height: 700, placed_boxes: []
+    )
+    Arrolio::Output::Page.new(number: 1, template_name: :body,
+                              page_size: [595.28, 841.89],
+                              regions: { body: region }, footnotes: [footnote])
+  end
+
+  def sample_footnote(id: 'fn-1', marker: '1')
+    paragraph = Arrolio::Content::Paragraph.new(
+      [Arrolio::Content::InlineRun.new('A footnote body.', style_id: :body)], id: id
+    )
+    Arrolio::Content::Footnote.new(marker: marker, body: [paragraph], id: id)
+  end
+
   describe '.emit' do
     it 'emits a schema-valid PSM document for a single paragraph' do
       style = layout.resolve_style(:body)
@@ -184,6 +200,51 @@ RSpec.describe Arrolio::Psm::Emitter do
       expect(grid.chars_per_line).to eq(40)
       expect(grid.lines_per_page).to eq(30)
       expect(SchemaValidator.errors('psm', Arrolio::Psm::Serializer.to_h(document))).to eq([])
+    end
+
+    it 'emits footnote regions and a footnote stream' do
+      document = described_class.emit([footnote_page(sample_footnote)], layout_spec: layout)
+      footnote_region = document.pages.first.regions.find { |r| r.name == 'footnote' }
+
+      expect(footnote_region).not_to be_nil
+      expect(footnote_region.items).to all(be_a(Arrolio::Psm::TextBlock))
+      expect(document.streams.map(&:flow)).to eq(['body', 'footnote'])
+      expect(document.streams.last.fragments.first.region).to eq('footnote')
+      note = document.structure.children.find { |node| node.role == 'Note' }
+      expect(note).not_to be_nil
+      expect(SchemaValidator.errors('psm', Arrolio::Psm::Serializer.to_h(document))).to eq([])
+    end
+
+    it 'emits a placed annotation and anchor for each footnote' do
+      document = described_class.emit([footnote_page(sample_footnote)], layout_spec: layout)
+      annotation = document.annotations.first
+      anchor = document.anchors.find { |a| a.id == 'anchor-fn-1-1' }
+
+      expect(annotation).to be_a(Arrolio::Psm::PlacedAnnotation)
+      expect(annotation.annotation).to eq('fn-1')
+      expect(annotation.kind).to eq('footnote')
+      expect(annotation.lane).to eq('annotation')
+      expect(annotation.anchor).to eq('anchor-fn-1-1')
+      expect(annotation.rect.y).to be > 600
+      expect([anchor.kind, anchor.source.node]).to eq(['annotation', 'fn-1'])
+    end
+
+    it 'uses the footnote lane from annotation_lanes when configured' do
+      lane_layout = Arrolio::LayoutSpec::Loader.load(<<~YAML)
+        default_page_template: body
+        page_templates:
+          body: { page_size: A4, margins: { all: 50 } }
+        styles:
+          body: { font_name: Times-Roman, font_size: 11 }
+        annotation_lanes:
+          footnote:
+            lane: margin
+            collision: stack
+      YAML
+      footnote = sample_footnote(id: 'fn-2', marker: '*')
+      document = described_class.emit([footnote_page(footnote)], layout_spec: lane_layout)
+
+      expect(document.annotations.first.lane).to eq('margin')
     end
   end
 end

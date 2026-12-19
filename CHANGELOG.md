@@ -23,8 +23,17 @@ All notable changes to the arrolio gem will be documented in this file.
   image resources), `Arrolio::Pps::Serializer` emitting schema-valid
   `arrolio.pps` JSON. `rake layout:emit` validates the lowered OIML
   r060/1 pages (28 pages, 3460 ops).
-* PSM structure tree now carries one `StructNode` per text block (`P`) and
-  image (`Figure`) with a box ref, instead of a flat box-ref list.
+* PSM structure tree now carries one `StructNode` per text block (`P`),
+  footnote text block (`Note`) and image (`Figure`) with a box ref, instead
+  of a flat box-ref list.
+* Footnote layout is shared between the PDF renderer and the PSM emitter
+  (`Flowables::FootnoteMarkerFlowable.laid_out`); the PSM carries a
+  `footnote` page region, a `stream-footnote` stream, `PlacedAnnotation`
+  entries per footnote and `Anchor` entries (`kind: annotation`).
+* `LayoutSpec` loads `annotation_lanes` as typed `LaneSpec` values (lane,
+  size_ratio, gap, orientation, collision, allow_break) and `layers` as
+  typed `Layer` values; `LayoutSpec#lane_for(kind)` resolves the lane for
+  an annotation kind.
 
 ### Added — 2026-12-19 (M0 — model schemas)
 
