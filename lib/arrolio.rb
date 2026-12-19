@@ -32,6 +32,7 @@ module Arrolio
   autoload :FlowContext, 'arrolio/flow_context'
   autoload :Engine, 'arrolio/engine'
   autoload :Output, 'arrolio/output'
+  autoload :Psm, 'arrolio/psm'
   autoload :Renderer, 'arrolio/renderer'
   autoload :Harness, 'arrolio/harness'
   autoload :Flavor, 'arrolio/flavor'

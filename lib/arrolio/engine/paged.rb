@@ -12,6 +12,11 @@ module Arrolio
         @pages = []
       end
 
+      # Emits the typed Paged Stream Model for the last layout pass.
+      def to_psm(document: {})
+        Psm::Emitter.emit(@pages, document: document)
+      end
+
       def layout
         @pages = []
         @page_count_opened = 0

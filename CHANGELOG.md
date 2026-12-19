@@ -4,6 +4,18 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (M1 — typed PSM)
+
+* `Arrolio::Psm` typed layout model (LayoutDocument → pages → regions →
+  boxes → lines → text runs, streams/fragments, structure tree, anchors,
+  placed annotations), `Arrolio::Psm::Serializer` (canonical `layout.json`)
+  and `Arrolio::Psm::Emitter`.
+* `Engine::Paged#to_psm` and `ConfigDrivenPipeline.layout_psm` emit the PSM;
+  engine geometry is converted to canonical top-left points.
+* `rake layout:emit` writes and schema-validates the OIML r060/1
+  `layout.json` (28 pages, 1013 boxes).
+* Diagnostic code `ARO-PSM-003` (unsupported placed box kind).
+
 ### Added — 2026-12-19 (M0 — model schemas)
 
 * JSON Schemas (Draft 2020-12) for Content, LayoutSpec, PSM, PPS and

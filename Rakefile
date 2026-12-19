@@ -49,4 +49,9 @@ namespace :layout do
     actual = ENV.fetch('ACTUAL') { raise 'Set ACTUAL= to the candidate layout.json' }
     sh 'ruby', 'scripts/layout_json_diff.rb', File.expand_path(expected), File.expand_path(actual)
   end
+
+  desc 'Emit the OIML r060/1 layout.json (PSM) to tmp/oiml.layout.json and validate it'
+  task :emit do
+    sh 'bundle', 'exec', 'ruby', '-Ilib', 'scripts/emit_layout_json.rb'
+  end
 end
