@@ -11,6 +11,7 @@ require 'mml'
 module Arrolio
   autoload :VERSION, 'arrolio/version'
   autoload :Error, 'arrolio/error'
+  autoload :Diagnostics, 'arrolio/diagnostics'
   autoload :Logger, 'arrolio/logger'
   autoload :Color, 'arrolio/color'
   autoload :TextDirection, 'arrolio/text_direction'
