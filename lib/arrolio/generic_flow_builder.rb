@@ -144,7 +144,8 @@ module Arrolio
           flowable = Flowables::TextFlowable.new(
             flowable.runs,
             style: flowable.style.with(keep_with_next: true),
-            measurer: flowable.measurer
+            measurer: flowable.measurer,
+            anchor_id: flowable.anchor_id
           )
         end
         out << flowable
@@ -202,7 +203,7 @@ module Arrolio
       end
       style = resolve(paragraph.style_id)
       style = style.with(margin_bottom: 10.0) if standalone && paragraph.style_id == :body
-      Flowables::TextFlowable.new(runs, style: style)
+      Flowables::TextFlowable.new(runs, style: style, anchor_id: paragraph.id)
     end
 
     def preformatted_flowable(preformatted)

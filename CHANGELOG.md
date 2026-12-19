@@ -13,7 +13,10 @@ All notable changes to the arrolio gem will be documented in this file.
 * `Engine::Paged#to_psm` and `ConfigDrivenPipeline.layout_psm` emit the PSM;
   engine geometry is converted to canonical top-left points.
 * `rake layout:emit` writes and schema-validates the OIML r060/1
-  `layout.json` (28 pages, 1013 boxes).
+  `layout.json` (28 pages, 1013 boxes, 310 content anchors).
+* Text flowables carry their content node ids into the PSM anchors
+  (headings and paragraphs); `LayoutSpec` page templates accept
+  `character_grid`, emitted on the PSM page.
 * Diagnostic code `ARO-PSM-003` (unsupported placed box kind).
 
 ### Added — 2026-12-19 (M0 — model schemas)

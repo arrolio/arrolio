@@ -12,7 +12,7 @@ module Arrolio
                      style: Style::Definition.new, measurer: nil)
         full_text = number ? "#{number} #{title}" : title.to_s
         super([InlineRun.new(full_text, style: style)],
-              style: style, measurer: measurer)
+              style: style, measurer: measurer, anchor_id: id)
         @title = title
         @level = level.to_i
         @number = number

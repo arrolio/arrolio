@@ -14,7 +14,7 @@ module Arrolio
 
       # Emits the typed Paged Stream Model for the last layout pass.
       def to_psm(document: {})
-        Psm::Emitter.emit(@pages, document: document)
+        Psm::Emitter.emit(@pages, document: document, layout_spec: @layout_spec)
       end
 
       def layout

@@ -10,13 +10,16 @@ module Arrolio
       LETTER = [612.0, 792.0].freeze
       A4 = [595.276, 841.89].freeze
 
-      attr_reader :name, :page_size, :margins, :region_extents, :regions
+      attr_reader :name, :page_size, :margins, :region_extents, :regions,
+                  :character_grid
 
-      def initialize(name:, page_size: LETTER, margins: 72, region_extents: {})
+      def initialize(name:, page_size: LETTER, margins: 72, region_extents: {},
+                     character_grid: nil)
         @name = name.to_sym
         @page_size = resolve_page_size(page_size)
         @margins = normalise_margins(margins)
         @region_extents = default_region_extents.merge(region_extents.to_h)
+        @character_grid = character_grid&.freeze
         @regions = compute_regions.freeze
         freeze
       end
@@ -42,13 +45,14 @@ module Arrolio
           name == other.name &&
           page_size == other.page_size &&
           margins == other.margins &&
-          region_extents == other.region_extents
+          region_extents == other.region_extents &&
+          character_grid == other.character_grid
       end
 
       alias eql? ==
 
       def hash
-        [self.class, name, page_size, margins, region_extents].hash
+        [self.class, name, page_size, margins, region_extents, character_grid].hash
       end
 
       private
