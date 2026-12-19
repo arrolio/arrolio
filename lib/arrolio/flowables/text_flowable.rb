@@ -7,14 +7,15 @@ module Arrolio
     # :knuth_plass). Both strategies produce TextLayout::Line[]
     # with the same shape, so the rest of the pipeline is agnostic.
     class TextFlowable < Flowable
-      attr_reader :runs, :measurer, :hanging_indent
+      attr_reader :runs, :measurer, :hanging_indent, :anchor_id
 
       def initialize(runs, style: Style::Definition.new, measurer: nil,
-                     hanging_indent: 0.0)
+                     hanging_indent: 0.0, anchor_id: nil)
         super(style: style)
         @runs = Array(runs)
         @measurer = measurer || GlyphMeasurer.new(font_name: style.font_name)
         @hanging_indent = hanging_indent.to_f
+        @anchor_id = anchor_id
       end
 
       # Inline math with relational operators lays out stacked in
@@ -49,7 +50,8 @@ module Arrolio
           x: x, y: text_y - text_height,
           width: width, height: text_height,
           lines: lines, line_height: line_height, style: @style,
-          hanging_indent: @hanging_indent, line_heights: heights
+          hanging_indent: @hanging_indent, line_heights: heights,
+          anchor_id: @anchor_id
         )
         [[box], total]
       end

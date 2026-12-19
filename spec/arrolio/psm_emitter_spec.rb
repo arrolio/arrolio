@@ -140,5 +140,50 @@ RSpec.describe Arrolio::Psm::Emitter do
       expect(document.diagnostics.map(&:code)).to eq(['ARO-PSM-003'])
       expect(SchemaValidator.errors('psm', Arrolio::Psm::Serializer.to_h(document))).to eq([])
     end
+
+    it 'emits anchors for heading content ids' do
+      style = layout.resolve_style(:body)
+      heading = Arrolio::Flowables::HeadingFlowable.new('Scope', level: 1, id: 'sec-1', style: style)
+      document = emit_for([heading])
+      anchor = document.anchors.first
+
+      expect(document.anchors.length).to eq(1)
+      expect(anchor.source.node).to eq('sec-1')
+      expect(anchor.source.offset_range).to eq([0, 5])
+      expect(anchor.kind).to eq('structure')
+      expect(anchor.page).to eq(1)
+      expect(anchor.box_id).to eq(document.pages.first.regions.first.items.first.id)
+      expect(SchemaValidator.errors('psm', Arrolio::Psm::Serializer.to_h(document))).to eq([])
+    end
+
+    it 'emits the page character grid from the layout spec' do
+      grid_layout = Arrolio::LayoutSpec::Loader.load(<<~YAML)
+        default_page_template: body
+        page_templates:
+          body:
+            page_size: A4
+            margins: { all: 50 }
+            character_grid:
+              char_pitch: 11
+              line_pitch: 18
+              chars_per_line: 40
+              lines_per_page: 30
+        styles:
+          body: { font_name: Times-Roman, font_size: 11 }
+      YAML
+      style = grid_layout.resolve_style(:body)
+      engine = Arrolio::Engine::Paged.new(layout_spec: grid_layout,
+                                          flowables: [text_flowable('Grid', style)])
+      engine.layout
+      document = engine.to_psm
+      grid = document.pages.first.character_grid
+
+      expect(grid).not_to be_nil
+      expect(grid.char_pitch).to eq(11.0)
+      expect(grid.line_pitch).to eq(18.0)
+      expect(grid.chars_per_line).to eq(40)
+      expect(grid.lines_per_page).to eq(30)
+      expect(SchemaValidator.errors('psm', Arrolio::Psm::Serializer.to_h(document))).to eq([])
+    end
   end
 end

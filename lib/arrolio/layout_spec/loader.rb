@@ -77,8 +77,21 @@ module Arrolio
           name: name,
           page_size: attrs['page_size'] || PageTemplate::LETTER,
           margins: build_margins(attrs),
-          region_extents: build_region_extents(attrs.fetch('region_extents', {}))
+          region_extents: build_region_extents(attrs.fetch('region_extents', {})),
+          character_grid: build_character_grid(attrs['character_grid'])
         )
+      end
+
+      def build_character_grid(hash)
+        return nil unless hash.is_a?(Hash)
+
+        grid = hash.transform_keys(&:to_sym)
+        {
+          char_pitch: parse_length(grid.fetch(:char_pitch)).to_f,
+          line_pitch: parse_length(grid.fetch(:line_pitch)).to_f,
+          chars_per_line: grid.fetch(:chars_per_line).to_i,
+          lines_per_page: grid.fetch(:lines_per_page).to_i
+        }
       end
 
       def build_margins(attrs)

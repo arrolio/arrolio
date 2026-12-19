@@ -12,14 +12,15 @@ module Arrolio
 
       module_function
 
-      def emit(pages, document: {})
+      def emit(pages, document: {}, layout_spec: nil)
         diagnostics = []
-        psm_pages = pages.map { |page| build_page(page, diagnostics) }
+        anchors = []
+        psm_pages = pages.map { |page| build_page(page, diagnostics, anchors, layout_spec) }
         LayoutDocument.new(
           document: build_document_info(document),
           pages: psm_pages,
           streams: build_streams(psm_pages),
-          anchors: [],
+          anchors: anchors,
           structure: build_structure(psm_pages),
           annotations: [],
           diagnostics: diagnostics
@@ -37,23 +38,44 @@ module Arrolio
         hash.each_with_object({}) { |(key, value), out| out[key.to_s] = value }
       end
 
-      def build_page(page, diagnostics)
+      def build_page(page, diagnostics, anchors, layout_spec)
         height = page.height.to_f
         regions =
-          page.regions.map { |name, region| build_region(name, region, page.number, height, diagnostics) } +
-          page.static_regions.map { |name, region| build_region(name, region, page.number, height, diagnostics) }
+          page.regions.map do |name, region|
+            build_region(name, region, page.number, height, diagnostics, anchors)
+          end +
+            page.static_regions.map do |name, region|
+              build_region(name, region, page.number, height, diagnostics, anchors)
+            end
         Page.new(
           id: "pg#{page.number}",
           number: page.number.to_i,
           page_master: page.template_name.to_s,
           media_box: Rect.new(x: 0.0, y: 0.0, width: page.width.to_f, height: height),
-          regions: regions
+          regions: regions,
+          character_grid: template_character_grid(layout_spec, page)
         )
       end
 
-      def build_region(name, region, page_number, page_height, diagnostics)
+      def template_character_grid(layout_spec, page)
+        return nil unless layout_spec
+
+        template = layout_spec.page_templates[page.template_name.to_sym]
+        grid = template&.character_grid
+        return nil unless grid
+
+        CharacterGrid.new(
+          char_pitch: grid[:char_pitch].to_f,
+          line_pitch: grid[:line_pitch].to_f,
+          chars_per_line: grid[:chars_per_line].to_i,
+          lines_per_page: grid[:lines_per_page].to_i
+        )
+      end
+
+      def build_region(name, region, page_number, page_height, diagnostics, anchors)
         items = region.placed_boxes.each_with_index.filter_map do |box, index|
-          build_box(box, "pg#{page_number}-#{name}-b#{index}", page_number, page_height, diagnostics)
+          build_box(box, "pg#{page_number}-#{name}-b#{index}", page_number, page_height,
+                    diagnostics, anchors)
         end
         Region.new(
           name: name.to_s,
@@ -62,9 +84,9 @@ module Arrolio
         )
       end
 
-      def build_box(box, id, page_number, page_height, diagnostics)
+      def build_box(box, id, page_number, page_height, diagnostics, anchors)
         case box.kind
-        when :text then build_text_block(box, id, page_height)
+        when :text then build_text_block(box, id, page_number, page_height, anchors)
         when :rect then build_rect_path(box, id, page_height)
         when :line then build_line_path(box, id, page_height)
         when :image then build_image(box, id, page_height)
@@ -80,7 +102,7 @@ module Arrolio
         end
       end
 
-      def build_text_block(box, id, page_height)
+      def build_text_block(box, id, page_number, page_height, anchors)
         data = box.data
         style = data[:style]
         text_lines = Array(data[:lines])
@@ -112,11 +134,26 @@ module Arrolio
             align: align_name(line.align)
           )
         end
+        record_text_anchor(anchors, data[:anchor_id], id, page_number, psm_lines)
         TextBlock.new(
           id: id,
           rect: rect_from_bottom(box.x, box.y, box.width, box.height, page_height),
           lines: psm_lines,
           style: style_from_definition(style)
+        )
+      end
+
+      def record_text_anchor(anchors, anchor_id, box_id, page_number, psm_lines)
+        return unless anchor_id
+
+        text_length = psm_lines.sum { |line| line.items.sum { |run| run.text.to_s.length } }
+        anchors << Anchor.new(
+          id: "anchor-#{box_id}",
+          source: AnchorSource.new(node: anchor_id.to_s, offset_range: [0, text_length]),
+          page: page_number,
+          box_id: box_id,
+          glyph_range: [0, text_length],
+          kind: 'structure'
         )
       end
 
