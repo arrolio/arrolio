@@ -34,3 +34,19 @@ namespace :parity do
     sh cmd
   end
 end
+
+namespace :schema do
+  desc 'Validate every schema fixture (valid pass, invalid fail)'
+  task :validate do
+    sh 'bundle', 'exec', 'ruby', 'scripts/validate_schemas.rb'
+  end
+end
+
+namespace :layout do
+  desc 'Diff two layout.json PSM documents (EXPECTED= ACTUAL=)'
+  task :diff do
+    expected = ENV.fetch('EXPECTED') { raise 'Set EXPECTED= to the golden layout.json' }
+    actual = ENV.fetch('ACTUAL') { raise 'Set ACTUAL= to the candidate layout.json' }
+    sh 'ruby', 'scripts/layout_json_diff.rb', File.expand_path(expected), File.expand_path(actual)
+  end
+end
