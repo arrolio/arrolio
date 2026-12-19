@@ -4,6 +4,19 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (M3 — PSM and PPS model languages)
+
+* `Arrolio::Psm::Language` and `Arrolio::Pps::Language` textual model
+  languages: `parse` returns the typed model, `print` emits canonical,
+  deterministic source (shared grammar in `Arrolio::ModelLanguage`).
+  Supports comments, JSON string escapes, constructor calls (`rect`,
+  `point`, `size`, `grid`, `range`, path commands) and typed forms;
+  unknown fields, forms, constructors and malformed syntax raise
+  `Arrolio::LanguageError`.
+* Round-trip specs for the minimal JSON fixtures, canonical printing,
+  comments, error cases, and the full OIML r060/1 PSM emitted by
+  `ConfigDrivenPipeline.layout_psm`.
+
 ### Added — 2026-12-19 (M3 groundwork — Content annotations and CHAM entries)
 
 * `Arrolio::Content::Annotation` value object (id, target, open-registry

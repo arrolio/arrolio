@@ -24,5 +24,6 @@ module Arrolio
     autoload :EndAnnotationOp, 'arrolio/pps/model'
     autoload :Serializer, 'arrolio/pps/serializer'
     autoload :Lowering, 'arrolio/pps/lowering'
+    autoload :Language, 'arrolio/pps/language'
   end
 end

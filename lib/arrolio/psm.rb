@@ -34,5 +34,6 @@ module Arrolio
     autoload :Diagnostic, 'arrolio/psm/model'
     autoload :Emitter, 'arrolio/psm/emitter'
     autoload :Serializer, 'arrolio/psm/serializer'
+    autoload :Language, 'arrolio/psm/language'
   end
 end
