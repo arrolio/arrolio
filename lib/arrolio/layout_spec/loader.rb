@@ -61,8 +61,32 @@ module Arrolio
           font_paths: hash.fetch('font_paths', {}),
           header_footer: hash.fetch('header_footer', {}),
           cover_logo: hash.fetch('cover_logo', {}),
-          font_manifest: hash.fetch('font_manifest', {})
+          font_manifest: hash.fetch('font_manifest', {}),
+          annotation_lanes: build_annotation_lanes(hash.fetch('annotation_lanes', {})),
+          layers: build_layers(hash.fetch('layers', []))
         )
+      end
+
+      def build_annotation_lanes(hash)
+        (hash || {}).to_h do |kind, attrs|
+          attrs = {} unless attrs.is_a?(Hash)
+          [kind.to_s, LaneSpec.new(
+            lane: attrs['lane'],
+            size_ratio: attrs['size_ratio']&.to_f,
+            gap: attrs['gap'] && parse_length(attrs['gap']),
+            orientation: attrs['orientation'],
+            collision: attrs['collision'],
+            allow_break: attrs['allow_break']
+          )]
+        end
+      end
+
+      def build_layers(list)
+        Array(list).map do |attrs|
+          attrs = {} unless attrs.is_a?(Hash)
+          Layer.new(id: attrs['id'], name: attrs['name'], default: attrs['default'],
+                    conditions: Array(attrs['conditions']))
+        end
       end
 
       def build_templates(hash)

@@ -11,6 +11,11 @@ module Arrolio
     # marker itself renders inline (superscript) from the paragraph's
     # run sequence; this flowable's job is space + page attribution.
     class FootnoteMarkerFlowable < Flowable
+      MM_TO_PT = 2.83464567
+      ZONE_GAP = 20.0
+
+      Block = Struct.new(:footnote, :boxes, keyword_init: true)
+
       attr_reader :footnote
 
       def initialize(footnote, style: Style::Definition.new(font_size: 9.0))
@@ -31,6 +36,37 @@ module Arrolio
           end
         end
         TextFlowable.new(runs, style: footnote_style)
+      end
+
+      def self.footnote_style(layout_spec)
+        style = layout_spec&.resolve_style(:footnote)
+        style.nil? || style.font_size.nil? ? Style::Definition.new(font_size: 9.0) : style
+      end
+
+      def self.margin_bottom(layout_spec)
+        config = layout_spec&.header_footer_config || {}
+        (config['margin_bottom'] || 26.5) * MM_TO_PT
+      end
+
+      # Lays out the page's footnote bodies as boxes in PDF (bottom-left)
+      # coordinates. The renderer and the PSM emitter share this single
+      # policy so the drawn block and the layout model agree.
+      def self.laid_out(page, layout_spec: nil)
+        footnotes = Array(page.footnotes)
+        return [] if footnotes.empty?
+
+        style = footnote_style(layout_spec)
+        body = page.body_region
+        width = body ? body.width : page.width * 0.85
+        x = body ? body.x : page.width * 0.075
+        flowables = footnotes.map { |footnote| body_flowable(footnote, style) }
+        total = flowables.sum { |flow| flow.height(width) }
+        y = margin_bottom(layout_spec) + ZONE_GAP + total
+        footnotes.zip(flowables).map do |footnote, flow|
+          boxes, = flow.emit(x, y, width, nil)
+          y -= flow.height(width)
+          Block.new(footnote: footnote, boxes: boxes)
+        end
       end
 
       def height(width, _context = nil)

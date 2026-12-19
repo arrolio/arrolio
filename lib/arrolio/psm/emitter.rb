@@ -15,14 +15,17 @@ module Arrolio
       def emit(pages, document: {}, layout_spec: nil)
         diagnostics = []
         anchors = []
-        psm_pages = pages.map { |page| build_page(page, diagnostics, anchors, layout_spec) }
+        annotations = []
+        psm_pages = pages.map do |page|
+          build_page(page, diagnostics, anchors, annotations, layout_spec)
+        end
         LayoutDocument.new(
           document: build_document_info(document),
           pages: psm_pages,
           streams: build_streams(psm_pages),
           anchors: anchors,
           structure: build_structure(psm_pages),
-          annotations: [],
+          annotations: annotations,
           diagnostics: diagnostics
         )
       end
@@ -38,7 +41,7 @@ module Arrolio
         hash.each_with_object({}) { |(key, value), out| out[key.to_s] = value }
       end
 
-      def build_page(page, diagnostics, anchors, layout_spec)
+      def build_page(page, diagnostics, anchors, annotations, layout_spec)
         height = page.height.to_f
         regions =
           page.regions.map do |name, region|
@@ -47,6 +50,9 @@ module Arrolio
             page.static_regions.map do |name, region|
               build_region(name, region, page.number, height, diagnostics, anchors)
             end
+        footnote_region = build_footnote_region(page, height, diagnostics, anchors,
+                                                annotations, layout_spec)
+        regions << footnote_region if footnote_region
         Page.new(
           id: "pg#{page.number}",
           number: page.number.to_i,
@@ -55,6 +61,61 @@ module Arrolio
           regions: regions,
           character_grid: template_character_grid(layout_spec, page)
         )
+      end
+
+      def build_footnote_region(page, page_height, diagnostics, anchors, annotations,
+                                layout_spec)
+        blocks = Flowables::FootnoteMarkerFlowable.laid_out(page, layout_spec: layout_spec)
+        return nil if blocks.empty?
+
+        items = []
+        counter = 0
+        blocks.each_with_index do |block, index|
+          ids = []
+          block.boxes.each do |box|
+            id = "pg#{page.number}-footnote-b#{counter}"
+            counter += 1
+            built = build_box(box, id, page.number, page_height, diagnostics, anchors)
+            next unless built
+
+            items << built
+            ids << built.id
+          end
+          record_footnote_annotation(page, page_height, block, index, ids, anchors,
+                                     annotations, layout_spec)
+        end
+        Region.new(name: 'footnote', rect: union_rect(blocks.flat_map(&:boxes), page_height),
+                   items: items)
+      end
+
+      def record_footnote_annotation(page, page_height, block, index, ids, anchors,
+                                     annotations, layout_spec)
+        return if ids.empty?
+
+        footnote = block.footnote
+        text_length = footnote.body_text.to_s.length
+        annotation_id = footnote.id || "footnote-#{page.number}-#{index + 1}"
+        anchor_id = "anchor-fn-#{page.number}-#{index + 1}"
+        anchors << Anchor.new(
+          id: anchor_id,
+          source: AnchorSource.new(node: annotation_id, offset_range: [0, text_length]),
+          page: page.number, box_id: ids.first, glyph_range: [0, text_length],
+          kind: 'annotation'
+        )
+        lane = layout_spec&.lane_for('footnote')&.lane || :annotation
+        annotations << PlacedAnnotation.new(
+          annotation: annotation_id, kind: 'footnote', layer: nil, anchor: anchor_id,
+          base_range: nil, lane: lane.to_s, rect: union_rect(block.boxes, page_height),
+          orientation: 'upright', continuation: false
+        )
+      end
+
+      def union_rect(boxes, page_height)
+        left = boxes.map { |b| b.x.to_f }.min
+        right = boxes.map { |b| b.x.to_f + b.width.to_f }.max
+        bottom = boxes.map { |b| b.y.to_f }.min
+        top = boxes.map { |b| b.y.to_f + b.height.to_f }.max
+        Rect.new(x: left, y: page_height - top, width: right - left, height: top - bottom)
       end
 
       def template_character_grid(layout_spec, page)
@@ -242,6 +303,7 @@ module Arrolio
       end
 
       def build_streams(psm_pages)
+        streams = []
         fragments = []
         psm_pages.each_with_index do |page, index|
           body = page.regions.find { |region| region.name == 'body' }
@@ -253,16 +315,37 @@ module Arrolio
             item_range: [0, body.items.length], break_kind: last ? 'none' : 'page'
           )
         end
-        return [] if fragments.empty?
+        unless fragments.empty?
+          streams << Stream.new(id: 'stream-body', flow: 'body', fragments: fragments)
+        end
 
-        [Stream.new(id: 'stream-body', flow: 'body', fragments: fragments)]
+        footnote_fragments = build_footnote_fragments(psm_pages)
+        unless footnote_fragments.empty?
+          streams << Stream.new(id: 'stream-footnote', flow: 'footnote',
+                                fragments: footnote_fragments)
+        end
+        streams
+      end
+
+      def build_footnote_fragments(psm_pages)
+        pages = psm_pages.select do |page|
+          page.regions.any? { |region| region.name == 'footnote' }
+        end
+        pages.each_with_index.map do |page, index|
+          region = page.regions.find { |candidate| candidate.name == 'footnote' }
+          Fragment.new(
+            id: "frag-footnote-#{page.number}", page: page.number, region: 'footnote',
+            item_range: [0, region.items.length],
+            break_kind: index == pages.length - 1 ? 'none' : 'page'
+          )
+        end
       end
 
       def build_structure(psm_pages)
         children = psm_pages.flat_map do |page|
           page.regions.flat_map do |region|
             region.items.filter_map do |item|
-              role = structure_role(item)
+              role = structure_role(item, region)
               next nil unless role
 
               StructNode.new(
@@ -278,7 +361,9 @@ module Arrolio
                        children: children)
       end
 
-      def structure_role(item)
+      def structure_role(item, region)
+        return 'Note' if region.name == 'footnote' && item.is_a?(TextBlock)
+
         case item
         when TextBlock then 'P'
         when Image then 'Figure'

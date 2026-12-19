@@ -97,29 +97,12 @@ module Arrolio
       # engine used to reserve the space - so the drawn block fits
       # the reserved zone exactly.
       def render_page_footnotes(canvas, page)
-        return if page.footnotes.nil? || page.footnotes.empty?
-
-        style = footnote_style
-        body = page.body_region
-        width = body ? body.width : page.width * 0.85
-        x = body ? body.x : page.width * 0.075
-        flowables = page.footnotes.map do |footnote|
-          Flowables::FootnoteMarkerFlowable.body_flowable(footnote, style)
-        end
-        total = flowables.sum { |flow| flow.height(width) }
-        y = header_footer_style[:margin_bottom] + 20 + total
-        flowables.each do |flow|
-          boxes, = flow.emit(x, y, width, nil)
-          boxes.each { |box| render_box(canvas, box) }
-          y -= flow.height(width)
+        blocks = Flowables::FootnoteMarkerFlowable.laid_out(page, layout_spec: @layout_spec)
+        blocks.each do |block|
+          block.boxes.each { |box| render_box(canvas, box) }
         end
       rescue StandardError => e
         Arrolio::Logger.warn "footnote render failed: #{e.class}: #{e.message[0, 80]}"
-      end
-
-      def footnote_style
-        style = @layout_spec&.resolve_style(:footnote)
-        style.nil? || style.font_size.nil? ? Style::Definition.new(font_size: 9.0) : style
       end
 
       def invoke_xobject_op
