@@ -33,6 +33,7 @@ module Arrolio
   autoload :Engine, 'arrolio/engine'
   autoload :Output, 'arrolio/output'
   autoload :Psm, 'arrolio/psm'
+  autoload :Pps, 'arrolio/pps'
   autoload :Renderer, 'arrolio/renderer'
   autoload :Harness, 'arrolio/harness'
   autoload :Flavor, 'arrolio/flavor'

@@ -18,6 +18,13 @@ All notable changes to the arrolio gem will be documented in this file.
   (headings and paragraphs); `LayoutSpec` page templates accept
   `character_grid`, emitted on the PSM page.
 * Diagnostic code `ARO-PSM-003` (unsupported placed box kind).
+* `Arrolio::Pps` typed rendering model and `Arrolio::Pps::Lowering` — pure
+  PSM → PPS lowering (marked content, glyph text runs, draw ops, font and
+  image resources), `Arrolio::Pps::Serializer` emitting schema-valid
+  `arrolio.pps` JSON. `rake layout:emit` validates the lowered OIML
+  r060/1 pages (28 pages, 3460 ops).
+* PSM structure tree now carries one `StructNode` per text block (`P`) and
+  image (`Figure`) with a box ref, instead of a flat box-ref list.
 
 ### Added — 2026-12-19 (M0 — model schemas)
 
