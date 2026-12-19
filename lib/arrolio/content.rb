@@ -23,5 +23,6 @@ module Arrolio
     autoload :TermEntry, 'arrolio/content/term_entry'
     autoload :FigureGroup, 'arrolio/content/figure_group'
     autoload :BibliographyItem, 'arrolio/content/bibliography_item'
+    autoload :Annotation, 'arrolio/content/annotation'
   end
 end

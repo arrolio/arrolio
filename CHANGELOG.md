@@ -4,6 +4,17 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (M3 groundwork — Content annotations and CHAM entries)
+
+* `Arrolio::Content::Annotation` value object (id, target, open-registry
+  kind, params, headword, payload, value, layer, order, display_order,
+  contributor) and `Content::Document#annotations` /
+  `#annotation_layers`, with ContentError validation.
+* `Arrolio::Frontend::Cham.parse_annotations` parses CHAM annotation
+  entries (`target kind key=value... [headword][value]`) into
+  `Content::Annotation` values; malformed lines emit `ARO-CONTENT-001`
+  diagnostics instead of being dropped.
+
 ### Added — 2026-12-19 (M2 — CSS Paged Media front end, first slice)
 
 * `Arrolio::Frontend::Css` compiler: `@page` rules (size, margins,
