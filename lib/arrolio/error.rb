@@ -18,6 +18,20 @@ module Arrolio
     end
   end
 
+  # Raised when a PSM/PPS model language document is malformed or names
+  # an unknown field, form, or constructor. Syntax errors carry the
+  # source line and column.
+  class LanguageError < LayoutError
+    attr_reader :line, :column
+
+    def initialize(message, line: nil, column: nil, page_number: nil, template_name: nil)
+      @line = line
+      @column = column
+      prefix = line && column ? "line #{line}, column #{column}: " : ''
+      super("#{prefix}#{message}", page_number: page_number, template_name: template_name)
+    end
+  end
+
   # Raised by Renderer::* when the render pass fails.
   class RenderError < Error
     attr_reader :missing_fonts
