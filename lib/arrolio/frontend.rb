@@ -4,6 +4,7 @@ module Arrolio
   # Front ends compile foreign input syntaxes into the Arrolio model.
   # They are projections: the engine never reads a foreign syntax.
   module Frontend
+    autoload :Css, 'arrolio/frontend/css'
     autoload :Fo, 'arrolio/frontend/fo'
   end
 end

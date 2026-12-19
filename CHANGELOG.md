@@ -4,6 +4,16 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (M2 — CSS Paged Media front end, first slice)
+
+* `Arrolio::Frontend::Css` compiler: `@page` rules (size, margins,
+  named page selectors) compile into a `LayoutSpec`; style rules
+  (`font-family`, `font-size`, `color`, `text-align`, margins,
+  `line-height`, `break-before/after`, `text-decoration`) compile into
+  layout styles.
+* Loss ledger: unsupported properties → `ARO-CSS-001`, at-rules →
+  `ARO-CSS-002`, selectors → `ARO-CSS-003`.
+
 ### Added — 2026-12-19 (M2 — XSL-FO 1.1 front end, first slice)
 
 * `Arrolio::Frontend::Fo` compiler: `fo:simple-page-master` (page size,
