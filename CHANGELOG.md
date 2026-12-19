@@ -4,6 +4,17 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (M2 — XSL-FO 1.1 front end, first slice)
+
+* `Arrolio::Frontend::Fo` compiler: `fo:simple-page-master` (page size,
+  margins, region extents/body margins) compiles into a `LayoutSpec`;
+  `fo:block`/`fo:inline` (font, size, align, colour, spacing, indents,
+  line-height, keep/break) compile into styled flowables that feed
+  `Engine::Paged` and emit a schema-valid PSM.
+* Loss ledger: unsupported elements → `ARO-FO-001`, unsupported
+  properties → `ARO-FO-002`, `fox:*`/`axf:*` vendor extensions →
+  `ARO-FO-003`, each with the element path in `source`.
+
 ### Added — 2026-12-19 (M1 — typed PSM)
 
 * `Arrolio::Psm` typed layout model (LayoutDocument → pages → regions →
