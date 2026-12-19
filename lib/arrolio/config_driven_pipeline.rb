@@ -18,6 +18,17 @@ module Arrolio
       ).render(xml, io: io, metadata: metadata)
     end
 
+    # Runs the layout pass and returns the typed Paged Stream Model.
+    def self.layout_psm(xml, flavor_dir:, input_path: nil,
+                        extra_image_dirs: [], metadata: {}, strict: false)
+      new(
+        flavor_dir: flavor_dir,
+        input_path: input_path,
+        extra_image_dirs: extra_image_dirs,
+        strict: strict
+      ).layout_psm(xml, metadata: metadata)
+    end
+
     def initialize(flavor_dir:, input_path: nil, extra_image_dirs: [],
                    logo_path: nil, strict: false)
       @flavor_dir = File.expand_path(flavor_dir)
@@ -32,6 +43,28 @@ module Arrolio
     end
 
     def render(xml, io:, metadata: {})
+      pages, engine, document_metadata = layout_pages(xml, metadata: metadata)
+
+      Renderer::Pdf.new.render(
+        pages,
+        io: io,
+        logo_path: @logo_path,
+        metadata: document_metadata,
+        font_paths: resolved_font_paths_for_renderer,
+        context: engine.context,
+        layout_spec: @layout_spec
+      )
+    end
+
+    # Runs the layout pass and returns the typed Paged Stream Model.
+    def layout_psm(xml, metadata: {})
+      _pages, engine, document_metadata = layout_pages(xml, metadata: metadata)
+      engine.to_psm(document: psm_document_info(document_metadata))
+    end
+
+    private
+
+    def layout_pages(xml, metadata: {})
       adapter = GenericAdapter.new(rules: @adapter_rules, layout_spec: @layout_spec)
       document = adapter.convert(xml)
       document_metadata = document.metadata.merge(metadata.transform_keys(&:to_sym))
@@ -49,19 +82,16 @@ module Arrolio
       engine = Engine::Paged.new(layout_spec: @layout_spec, flowables: flowables)
       pages = engine.layout
       populate_toc(pages, engine.context)
-
-      Renderer::Pdf.new.render(
-        pages,
-        io: io,
-        logo_path: @logo_path,
-        metadata: document_metadata,
-        font_paths: resolved_font_paths_for_renderer,
-        context: engine.context,
-        layout_spec: @layout_spec
-      )
+      [pages, engine, document_metadata]
     end
 
-    private
+    def psm_document_info(metadata)
+      {
+        title: metadata[:title] || metadata['title'] || 'Untitled',
+        lang: metadata[:lang] || metadata['lang'] || 'en',
+        direction: metadata[:direction] || metadata['direction'] || 'ltr'
+      }
+    end
 
     def load_manifest
       Flavor::Manifest.load(@flavor_dir)
