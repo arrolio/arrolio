@@ -5,7 +5,8 @@ module Arrolio
   module Content
     class Document
       attr_reader :metadata, :sections, :preface, :bibliography, :cover,
-                  :style_id, :footnotes, :title_block
+                  :style_id, :footnotes, :title_block, :annotations,
+                  :annotation_layers
 
       def self.build(metadata: {}, **opts, &block)
         Builder.build(metadata: metadata, **opts, &block)
@@ -13,7 +14,7 @@ module Arrolio
 
       def initialize(metadata: {}, sections: [], preface: [], bibliography: [],
                      cover: nil, style_id: :document, footnotes: [],
-                     title_block: nil)
+                     title_block: nil, annotations: [], annotation_layers: [])
         @metadata = metadata.to_h.freeze
         @sections = validate_sections(Array(sections), field: :sections).freeze
         @preface = validate_sections(Array(preface), field: :preface).freeze
@@ -22,6 +23,8 @@ module Arrolio
         @style_id = style_id.to_sym
         @footnotes = Array(footnotes).freeze
         @title_block = title_block
+        @annotations = validate_annotations(Array(annotations)).freeze
+        @annotation_layers = Array(annotation_layers).freeze
         freeze
       end
 
@@ -34,16 +37,29 @@ module Arrolio
           metadata == other.metadata && sections == other.sections &&
           preface == other.preface && bibliography == other.bibliography &&
           cover == other.cover && style_id == other.style_id &&
-          footnotes == other.footnotes
+          footnotes == other.footnotes && annotations == other.annotations &&
+          annotation_layers == other.annotation_layers
       end
       alias eql? ==
 
       def hash
         [self.class, metadata, sections, preface, bibliography, cover,
-         style_id, footnotes].hash
+         style_id, footnotes, annotations, annotation_layers].hash
       end
 
       private
+
+      def validate_annotations(array)
+        array.each do |item|
+          next if item.is_a?(Annotation)
+
+          raise ::Arrolio::ContentError.new(
+            "annotations must contain only Content::Annotation instances; got #{item.class}",
+            node: item
+          )
+        end
+        array
+      end
 
       def validate_sections(array, field:)
         array.each do |item|
