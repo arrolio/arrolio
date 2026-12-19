@@ -54,4 +54,9 @@ namespace :layout do
   task :emit do
     sh 'bundle', 'exec', 'ruby', '-Ilib', 'scripts/emit_layout_json.rb'
   end
+
+  desc 'Verify the layout.json golden suite (GENERATE=1 rewrites the goldens)'
+  task :golden do
+    sh 'bundle', 'exec', 'ruby', '-Ilib', 'scripts/layout_golden.rb'
+  end
 end

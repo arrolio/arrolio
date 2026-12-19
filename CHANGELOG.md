@@ -4,6 +4,18 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (M3 — layout.json golden suite)
+
+* `scripts/layout_golden.rb` and `rake layout:golden`: build a small
+  deterministic PSM golden from a fixed LayoutSpec (heading, inline
+  runs, footnote, second text page, manual rect/line/image page),
+  validate it and its first lowered PPS page against the schemas, and
+  diff them against `spec/fixtures/golden/layout.json` and
+  `page-1.pps.json` with `Harness::LayoutJsonDiff` (`GENERATE=1`
+  rewrites the goldens).
+* `spec/arrolio/harness/layout_golden_spec.rb` covers schema validity,
+  zero-difference re-emission, and exact canonical golden bytes.
+
 ### Added — 2026-12-19 (M3 — PSM and PPS model languages)
 
 * `Arrolio::Psm::Language` and `Arrolio::Pps::Language` textual model
