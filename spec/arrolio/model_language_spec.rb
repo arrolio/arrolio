@@ -80,16 +80,30 @@ RSpec.describe Arrolio::ModelLanguage do
     expect(reparsed.fields[1][1]).to eq(doc.fields[1][1])
   end
 
+  it 'parses through the sealed PARG artifact matching the checked-in grammar' do
+    artifact = Arrolio::ModelLanguage::Parser.artifact
+    grammar = File.read(File.expand_path('../../data/arrolio/arrolio-model.parg', __dir__))
+
+    expect(artifact.fresh_against?(grammar)).to be(true)
+    expect(artifact.run_tests).to be_empty
+  end
+
   it 'reports unexpected characters with source position' do
     error = parse_error("psm \"0.1.0\" {\n  @\n}\n")
 
-    expect(error.message).to include('line 2, column 3: unexpected character')
+    expect(error.message).to include('line 2, column 3: expected')
   end
 
-  it 'reports unterminated strings, lists and calls' do
-    expect(parse_error('psm "0.1.0" { a: "oops }').message).to include('unterminated string')
-    expect(parse_error('psm "0.1.0" { a: [1, 2').message).to include('unterminated list')
-    expect(parse_error('psm "0.1.0" { a: rect(1, 2').message).to include('unterminated call')
+  it 'reports syntax errors with source position' do
+    ['psm "0.1.0" { a: "oops }',
+     'psm "0.1.0" { a: [1, 2',
+     'psm "0.1.0" { a: rect(1, 2'].each do |source|
+      error = parse_error(source)
+      expect(error).to be_a(Arrolio::LanguageError)
+      expect(error.line).to be_a(Integer)
+      expect(error.column).to be_a(Integer)
+      expect(error.message).to start_with("line #{error.line}, column #{error.column}: expected")
+    end
   end
 
   it 'rejects duplicate map fields when converting to the contract' do
