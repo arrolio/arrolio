@@ -14,6 +14,10 @@ All notable changes to the arrolio gem will be documented in this file.
   entries (`target kind key=value... [headword][value]`) into
   `Content::Annotation` values; malformed lines emit `ARO-CONTENT-001`
   diagnostics instead of being dropped.
+* `Arrolio::Frontend::Cham.parse_inline_markers` strips CHAM `{N}`/`{/N}`
+  markers and returns half-open character-offset ranges on the clean
+  text (overlapping and enclosed ranges supported); duplicate ids emit
+  `ARO-CONTENT-002`, unmatched/unclosed markers emit `ARO-CONTENT-001`.
 
 ### Added — 2026-12-19 (M2 — CSS Paged Media front end, first slice)
 
