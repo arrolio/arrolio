@@ -11,6 +11,13 @@ module Arrolio
     class TextExtractor
       attr_reader :path
 
+      def self.pdftotext_available?
+        _, _, status = Open3.capture3('which', 'pdftotext')
+        status.success?
+      rescue Errno::ENOENT
+        false
+      end
+
       def initialize(path)
         @path = path.to_s
       end
@@ -44,8 +51,7 @@ module Arrolio
       private
 
       def pdftotext_available?
-        _, _, status = Open3.capture3('which', 'pdftotext')
-        status.success?
+        self.class.pdftotext_available?
       end
 
       def split_by_page(text)
