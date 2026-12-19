@@ -38,6 +38,8 @@ RSpec.describe Arrolio::Harness::TextExtractor do
 
   describe '#pages' do
     it 'returns an array of page strings' do
+      skip 'pdftotext (poppler) is not available' unless described_class.pdftotext_available?
+
       pages = described_class.new(pdf_path).pages
       expect(pages).to be_an(Array)
       expect(pages.length).to eq(1)
@@ -52,6 +54,8 @@ RSpec.describe Arrolio::Harness::TextExtractor do
 
   describe '#word_count' do
     it 'counts the rendered words' do
+      skip 'pdftotext (poppler) is not available' unless described_class.pdftotext_available?
+
       expect(described_class.new(pdf_path).word_count).to eq(5)
     end
   end
