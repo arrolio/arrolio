@@ -4,6 +4,15 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — 2026-12-19 (PSM/PPS model languages parse through PARG)
+
+* `Arrolio::ModelLanguage::Parser` now parses through the sealed PARG
+  grammar artifact (`data/arrolio/arrolio-model.json`, compiled from
+  `data/arrolio/arrolio-model.parg`) with the `parsanol` gem; the
+  hand-written lexer and recursive-descent parser are removed. Parse
+  failures raise `Arrolio::LanguageError` with line and column from the
+  PARG diagnostic. The `parsanol` runtime dependency is added.
+
 ### Added — 2026-12-19 (M3 — layout.json golden suite)
 
 * `scripts/layout_golden.rb` and `rake layout:golden`: build a small

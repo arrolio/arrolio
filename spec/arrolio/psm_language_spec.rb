@@ -146,8 +146,8 @@ RSpec.describe Arrolio::Psm::Language do
       error = parse_error("psm \"0.1.0\" {\n  document: {\n")
 
       expect(error).to be_a(Arrolio::LayoutError)
-      expect(error.message).to match(/line 2, column \d+: unterminated block/)
-      expect(error.line).to eq(2)
+      expect(error.message).to match(/line \d+, column \d+: expected/)
+      expect(error.line).to be >= 2
       expect(error.column).to be >= 1
     end
 
@@ -175,7 +175,8 @@ RSpec.describe Arrolio::Psm::Language do
 
     it 'rejects trailing tokens and unsupported schema versions' do
       trailing = parse_error("psm \"0.1.0\" {\n}\nextra\n")
-      expect(trailing.message).to include('unexpected trailing tokens')
+      expect(trailing.message).to include('expected')
+      expect(trailing.line).to eq(3)
 
       versioned = parse_error(text.sub('psm "0.1.0"', 'psm "9.9.9"'))
       expect(versioned.message).to include('unsupported PSM schema version `9.9.9`')

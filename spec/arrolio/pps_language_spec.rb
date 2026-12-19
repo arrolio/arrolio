@@ -97,8 +97,8 @@ RSpec.describe Arrolio::Pps::Language do
       error = parse_error("pps \"0.1.0\" {\n  page: {\n")
 
       expect(error).to be_a(Arrolio::LayoutError)
-      expect(error.message).to match(/line 2, column \d+: unterminated block/)
-      expect(error.line).to eq(2)
+      expect(error.message).to match(/line \d+, column \d+: expected/)
+      expect(error.line).to be >= 2
       expect(error.column).to be >= 1
     end
 

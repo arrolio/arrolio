@@ -1,165 +1,228 @@
 # frozen_string_literal: true
 
+require 'parsanol'
+
 module Arrolio
   module ModelLanguage
-    # Recursive-descent parser for the shared model language grammar.
-    # Mirrors the Rust crate's syntax::Parser.
+    # Parses the shared model language through the sealed PARG artifact
+    # compiled from +arrolio-model.parg+ (the same grammar and artifact the
+    # Rust crate embeds). The grammar is the syntax authority; this class
+    # decodes the frozen parse tree into the ModelLanguage AST.
     class Parser
+      ARTIFACT_PATH = File.expand_path('../../../data/arrolio/arrolio-model.json', __dir__)
+      VALUE_CAPTURES = %i[str num bool null word list map call form].freeze
+
+      class << self
+        def artifact
+          @artifact ||= Parsanol::PARG::Artifact.from_json(File.read(ARTIFACT_PATH))
+        end
+      end
+
       def initialize(source)
         @source = source
-        @tokens = Lexer.new(source).tokenize
-        @pos = 0
       end
 
       def parse
-        parse_document
+        shape = self.class.artifact.parse('main', @source)
+        decode_document(shape)
+      rescue Parsanol::ParseFailed => e
+        raise parse_failure(e)
       end
 
       private
 
-      def current
-        @tokens[@pos]
+      def parse_failure(error)
+        diagnostic = error.diagnostic
+        return LanguageError.new(error.message) unless diagnostic
+
+        message = diagnostic.message.sub(
+          /\AParse failed at offset \d+ \(line \d+, column \d+\): /, ''
+        )
+        LanguageError.new(message, line: diagnostic.line, column: diagnostic.column)
       end
 
-      def peek_type
-        current&.first
+      def malformed(what)
+        raise LanguageError, "malformed parse tree: #{what}"
       end
 
-      def advance
-        token = current
-        @pos += 1 if token
-        token
+      def slice?(node)
+        node.is_a?(Parsanol::Slice)
       end
 
-      def here_offset
-        token = current || @tokens.last
-        token ? token[2] : 0
+      def captures(node, name)
+        case node
+        when Hash then node.key?(name) ? [node[name]] : []
+        when Array then node.flat_map { |item| captures(item, name) }
+        else []
+        end
       end
 
-      def syntax_error(offset, message)
+      def one(node, name)
+        found = captures(node, name)
+        malformed(name) unless found.size == 1
+        found.first
+      end
+
+      def decode_document(shape)
+        document = one(shape, :document)
+        Document.new(
+          dialect: slice_text(one(document, :dialect)),
+          version: decode_string(one(document, :version)),
+          fields: decode_fields(one(document, :fields))
+        )
+      end
+
+      def decode_fields(node)
+        return [] if slice?(node)
+
+        captures(node, :field).map { |body| decode_field(body) }
+      end
+
+      def decode_field(body)
+        malformed(:field) unless body.is_a?(Hash)
+
+        [decode_token(body[:key]), decode_value(body)]
+      end
+
+      def decode_value(node)
+        malformed(:value) unless node.is_a?(Hash)
+
+        capture = VALUE_CAPTURES.find { |name| node.key?(name) }
+        malformed(:value) unless capture
+        decode_capture(capture, node[capture])
+      end
+
+      def decode_capture(capture, node)
+        case capture
+        when :str then decode_string(node)
+        when :num then decode_number(node)
+        when :bool then node.to_s == 'true'
+        when :null then nil
+        when :word then Word.new(text: slice_text(node))
+        when :list then decode_list(node)
+        when :map then MapValue.new(fields: decode_fields(node))
+        when :call then decode_call(node)
+        when :form then decode_form(node)
+        end
+      end
+
+      def decode_list(node)
+        return [] if slice?(node)
+
+        captures(node, :item).map { |item| decode_value(item) }
+      end
+
+      def decode_call(node)
+        Call.new(name: slice_text(one(node, :name)),
+                 args: captures(node, :arg).map { |arg| decode_value(arg) })
+      end
+
+      def decode_form(node)
+        Form.new(name: slice_text(one(node, :name)),
+                 fields: captures(node, :field).map { |body| decode_field(body) })
+      end
+
+      def slice_text(node)
+        malformed(:slice) unless slice?(node)
+        node.to_s
+      end
+
+      def decode_token(node)
+        text = slice_text(node)
+        text.start_with?('"') ? unescape_string(text, node.offset) : text
+      end
+
+      def decode_string(node)
+        unescape_string(slice_text(node), node.offset)
+      end
+
+      def decode_number(node)
+        text = slice_text(node)
+        text.match?(/[.eE]/) ? Float(text) : Integer(text, 10)
+      rescue ArgumentError
+        raise escape_error(node.offset, "invalid number `#{text}`")
+      end
+
+      def unescape_string(raw, offset)
+        malformed(:string) unless raw.start_with?('"')
+        chars = raw.chars
+        out = +''
+        index = 1
+        while index < chars.length
+          char = chars[index]
+          index += 1
+          case char
+          when '"'
+            return out
+          when '\\'
+            index = unescape_escape(chars, index, offset, out)
+          else
+            raise escape_error(offset, 'control character in string') if char.ord < 0x20
+
+            out << char
+          end
+        end
+        raise escape_error(offset, 'unterminated string')
+      end
+
+      def unescape_escape(chars, index, offset, out)
+        escaped = chars[index]
+        raise escape_error(offset, 'unterminated escape') if escaped.nil?
+
+        index += 1
+        case escaped
+        when '"' then out << '"'
+        when '\\' then out << '\\'
+        when '/' then out << '/'
+        when 'b' then out << "\b"
+        when 'f' then out << "\f"
+        when 'n' then out << "\n"
+        when 'r' then out << "\r"
+        when 't' then out << "\t"
+        when 'u' then index = unescape_unicode(chars, index, offset, out)
+        else raise escape_error(offset, "unknown escape `\\#{escaped}`")
+        end
+        index
+      end
+
+      def unescape_unicode(chars, index, offset, out)
+        code, index = read_hex4(chars, index, offset)
+        if code.between?(0xD800, 0xDBFF)
+          unless chars[index] == '\\' && chars[index + 1] == 'u'
+            raise escape_error(offset, 'unpaired high surrogate')
+          end
+
+          low, index = read_hex4(chars, index + 2, offset)
+          unless low.between?(0xDC00, 0xDFFF)
+            raise escape_error(offset, 'invalid low surrogate')
+          end
+
+          code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+        end
+        out << code.chr(Encoding::UTF_8)
+        index
+      rescue RangeError
+        raise escape_error(offset, 'invalid unicode escape')
+      end
+
+      def read_hex4(chars, index, offset)
+        value = 0
+        4.times do
+          char = chars[index]
+          raise escape_error(offset, 'incomplete unicode escape') if char.nil?
+          unless char.match?(/\A[0-9a-fA-F]\z/)
+            raise escape_error(offset, 'invalid hex digit in unicode escape')
+          end
+
+          value = (value * 16) + char.to_i(16)
+          index += 1
+        end
+        [value, index]
+      end
+
+      def escape_error(offset, message)
         line, column = ModelLanguage.line_column(@source, offset)
         LanguageError.new(message, line: line, column: column)
-      end
-
-      def parse_document
-        offset = here_offset
-        dialect_token = advance
-        unless dialect_token && dialect_token[0] == :ident
-          raise syntax_error(offset, 'expected dialect (psm or pps)')
-        end
-        dialect = dialect_token[1]
-        offset = here_offset
-        version_token = advance
-        unless version_token && version_token[0] == :string
-          raise syntax_error(offset, 'expected quoted schema version')
-        end
-        version = version_token[1]
-        offset = here_offset
-        unless advance&.first == :lbrace
-          raise syntax_error(offset, 'expected `{`')
-        end
-        fields = parse_fields
-        if (trailing = current)
-          raise syntax_error(trailing[2], 'unexpected trailing tokens after document')
-        end
-
-        Document.new(dialect: dialect, version: version, fields: fields)
-      end
-
-      def parse_fields
-        fields = []
-        loop do
-          if peek_type == :rbrace
-            advance
-            break
-          end
-          if current.nil?
-            raise syntax_error(here_offset, 'unterminated block, expected `}`')
-          end
-
-          fields << parse_field
-          advance if peek_type == :comma
-        end
-        fields
-      end
-
-      def parse_field
-        offset = here_offset
-        key_token = advance
-        unless key_token && [:ident, :string].include?(key_token[0])
-          raise syntax_error(offset, 'expected field name')
-        end
-        key = key_token[1]
-        offset = here_offset
-        unless advance&.first == :colon
-          raise syntax_error(offset, "expected `:` after `#{key}`")
-        end
-        [key, parse_value]
-      end
-
-      def parse_value
-        offset = here_offset
-        token = advance
-        raise syntax_error(offset, 'expected a value') if token.nil?
-
-        case token[0]
-        when :string then token[1]
-        when :number then token[1]
-        when :lbracket then parse_list
-        when :lbrace then MapValue.new(fields: parse_fields)
-        when :ident then parse_ident_value(token[1])
-        else raise syntax_error(offset, 'expected a value')
-        end
-      end
-
-      def parse_list
-        items = []
-        loop do
-          if peek_type == :rbracket
-            advance
-            break
-          end
-          if current.nil?
-            raise syntax_error(here_offset, 'unterminated list, expected `]`')
-          end
-
-          items << parse_value
-          advance if peek_type == :comma
-        end
-        items
-      end
-
-      def parse_ident_value(word)
-        case word
-        when 'true' then return true
-        when 'false' then return false
-        when 'null' then return nil
-        end
-        return parse_call(word) if peek_type == :lparen
-        if peek_type == :lbrace
-          advance
-          return Form.new(name: word, fields: parse_fields)
-        end
-
-        Word.new(text: word)
-      end
-
-      def parse_call(word)
-        advance
-        args = []
-        loop do
-          if peek_type == :rparen
-            advance
-            break
-          end
-          if current.nil?
-            raise syntax_error(here_offset, 'unterminated call, expected `)`')
-          end
-
-          args << parse_value
-          advance if peek_type == :comma
-        end
-        Call.new(name: word, args: args)
       end
     end
   end

@@ -2,12 +2,11 @@
 
 module Arrolio
   # Shared textual syntax for the Arrolio model languages (PSM and PPS):
-  # lexer, recursive-descent parser, canonical printer, and value helpers.
+  # PARG grammar artifact parser, canonical printer, and value helpers.
   # Bare words and quoted strings both project to JSON strings in the model;
   # bare words are the canonical spelling for enum-like values.
   module ModelLanguage
     autoload :Contract, 'arrolio/model_language/contract'
-    autoload :Lexer, 'arrolio/model_language/lexer'
     autoload :Parser, 'arrolio/model_language/parser'
     autoload :Printer, 'arrolio/model_language/printer'
 
