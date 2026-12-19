@@ -261,11 +261,28 @@ module Arrolio
       def build_structure(psm_pages)
         children = psm_pages.flat_map do |page|
           page.regions.flat_map do |region|
-            region.items.map { |item| BoxRef.new(box_id: item.id) }
+            region.items.filter_map do |item|
+              role = structure_role(item)
+              next nil unless role
+
+              StructNode.new(
+                id: "struct-#{item.id}",
+                role: role,
+                namespace: 'SSN_2_0',
+                children: [BoxRef.new(box_id: item.id)]
+              )
+            end
           end
         end
         StructNode.new(id: 'struct-root', role: 'Document', namespace: 'SSN_2_0',
                        children: children)
+      end
+
+      def structure_role(item)
+        case item
+        when TextBlock then 'P'
+        when Image then 'Figure'
+        end
       end
 
       def rect_from_bottom(x, y_bottom, width, height, page_height)

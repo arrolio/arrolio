@@ -39,3 +39,16 @@ else
   errors.first(10).each { |error| warn "  #{error}" }
   exit 1
 end
+
+presentations = Arrolio::Pps::Lowering.lower_document(document)
+pps_errors = presentations.flat_map do |presentation|
+  SchemaValidator.errors('pps', Arrolio::Pps::Serializer.to_h(presentation))
+end
+if pps_errors.empty?
+  ops = presentations.sum { |presentation| presentation.ops.length }
+  puts "pps: #{presentations.length} pages, #{ops} ops"
+else
+  warn "pps schema errors: #{pps_errors.length}"
+  pps_errors.first(10).each { |error| warn "  #{error}" }
+  exit 1
+end
