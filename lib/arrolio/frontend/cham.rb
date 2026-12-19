@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'strscan'
+
 module Arrolio
   module Frontend
     # CHAM front end (13): parses CHAM annotation entries (a subset of the
@@ -10,6 +12,15 @@ module Arrolio
         def initialize(*)
           super
           self.annotations = Array(annotations).freeze
+          self.diagnostics = Array(diagnostics).freeze
+          freeze
+        end
+      end
+
+      MarkerParse = Struct.new(:stripped_text, :ranges, :diagnostics, keyword_init: true) do
+        def initialize(*)
+          super
+          self.ranges = (ranges || {}).freeze
           self.diagnostics = Array(diagnostics).freeze
           freeze
         end
@@ -27,6 +38,52 @@ module Arrolio
       DIRECTIVES = ['contributor', 'role', 'dynasty', 'era', 'era_year', 'iso', 'nature'].freeze
 
       module_function
+
+      # Parses CHAM inline markers {N} ... {/N}: returns the marker-stripped
+      # text and half-open [start, end) character offsets per marker id on
+      # that stripped text. Duplicate ids emit ARO-CONTENT-002; unmatched or
+      # unclosed markers emit ARO-CONTENT-001.
+      def parse_inline_markers(text)
+        stripped = +''
+        open_markers = {}
+        ranges = {}
+        diagnostics = []
+        scanner = StringScanner.new(text.to_s)
+        until scanner.eos?
+          if scanner.scan(%r{\{(/?)(\d+)\}})
+            handle_marker(scanner[1] == '/', scanner[2].to_i, open_markers, ranges,
+                          stripped, diagnostics)
+          else
+            stripped << scanner.getch
+          end
+        end
+        open_markers.each_key do |id|
+          diagnostics << marker_diagnostic(
+            'ARO-CONTENT-001', "Opening marker {#{id}} is never closed"
+          )
+        end
+        MarkerParse.new(stripped_text: stripped, ranges: ranges, diagnostics: diagnostics)
+      end
+
+      def handle_marker(closing, id, open_markers, ranges, stripped, diagnostics)
+        if closing
+          close_marker(id, open_markers, ranges, stripped, diagnostics)
+        elsif open_markers.key?(id) || ranges.key?(id)
+          diagnostics << marker_diagnostic('ARO-CONTENT-002', "Duplicate annotation marker id #{id}")
+        else
+          open_markers[id] = stripped.length
+        end
+      end
+
+      def close_marker(id, open_markers, ranges, stripped, diagnostics)
+        if open_markers.key?(id)
+          ranges[id] = [open_markers.delete(id), stripped.length]
+        else
+          diagnostics << marker_diagnostic(
+            'ARO-CONTENT-001', "Closing marker {/#{id}} has no matching opening marker"
+          )
+        end
+      end
 
       # Parses annotation-entry lines, skipping blank lines, headings,
       # frontmatter and section directives (@contributor: ..., @role: ...).
@@ -104,6 +161,13 @@ module Arrolio
         )
       rescue ::Arrolio::ContentError => e
         raise ::Arrolio::ContentError.new(e.message, node: line_number)
+      end
+
+      def marker_diagnostic(code, message)
+        Psm::Diagnostic.new(
+          code: code, severity: 'warning', message: message,
+          source: { 'stage' => 'content' }
+        )
       end
 
       def malformed(line_number, reason)

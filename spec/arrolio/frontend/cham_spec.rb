@@ -62,4 +62,31 @@ RSpec.describe Arrolio::Frontend::Cham do
     expect(second.annotations).to eq(parsed.annotations)
     expect(second.diagnostics.map(&:code)).to eq(parsed.diagnostics.map(&:code))
   end
+
+  describe '.parse_inline_markers' do
+    it 'strips markers and computes character offsets on clean text' do
+      parsed = described_class.parse_inline_markers('時不利兮{1}騅{/1}不逝。')
+
+      expect(parsed.stripped_text).to eq('時不利兮騅不逝。')
+      expect(parsed.ranges[1]).to eq([4, 5])
+      expect(parsed.diagnostics).to eq([])
+    end
+
+    it 'supports overlapping and enclosed ranges' do
+      parsed = described_class.parse_inline_markers('{1}力拔{2}山兮{/1}氣蓋{/2}世。')
+
+      expect(parsed.stripped_text).to eq('力拔山兮氣蓋世。')
+      expect(parsed.ranges[1]).to eq([0, 4])
+      expect(parsed.ranges[2]).to eq([2, 6])
+    end
+
+    it 'diagnoses duplicate, unmatched and unclosed markers' do
+      parsed = described_class.parse_inline_markers('{1}a{1}b{/2}{2}c')
+      codes = parsed.diagnostics.map(&:code)
+
+      expect(codes.count('ARO-CONTENT-002')).to eq(1)
+      expect(codes.count('ARO-CONTENT-001')).to eq(3)
+      expect(parsed.ranges).to eq({})
+    end
+  end
 end
