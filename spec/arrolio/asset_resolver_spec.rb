@@ -29,14 +29,15 @@ RSpec.describe Arrolio::AssetResolver do
   end
 
   it 'derives base dirs from the input path plus extras' do
-    resolver = described_class.from_input_path('/work/doc/input.xml',
-                                               extra: ['/assets'])
-    expect(resolver.base_dirs).to eq(['/work/doc', '/assets'])
+    input = File.expand_path('/work/doc/input.xml')
+    extras = ['/assets']
+    resolver = described_class.from_input_path(input, extra: extras)
+    expect(resolver.base_dirs).to eq([File.dirname(input), File.expand_path('/assets')])
     expect(resolver).to be_frozen
   end
 
   it 'skips the input dir when the input path is nil' do
     resolver = described_class.from_input_path(nil, extra: ['/assets'])
-    expect(resolver.base_dirs).to eq(['/assets'])
+    expect(resolver.base_dirs).to eq([File.expand_path('/assets')])
   end
 end
