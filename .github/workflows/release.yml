@@ -457,14 +457,13 @@ jobs:
       - name: List built gems
         run: ls -la pkg/
 
-      - name: Configure RubyGems credentials for Trusted Publishing
-        uses: rubygems/configure-rubygems-credentials@main
-
       - name: Push Gem
         working-directory: pkg/
+        env:
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
         run: |
           set +e  # Disable exit on error so we can capture and show errors
-          echo "Using trusted publishing..."
+          echo "Using RUBYGEMS_API_KEY..."
           echo "Listing gems to push..."
           ls -l
           final_exit=0
