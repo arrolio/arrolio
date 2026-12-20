@@ -208,8 +208,12 @@ RSpec.describe Arrolio::Psm::Emitter do
 
       expect(footnote_region).not_to be_nil
       expect(footnote_region.items).to all(be_a(Arrolio::Psm::TextBlock))
-      expect(document.streams.map(&:flow)).to eq(['body', 'footnote'])
-      expect(document.streams.last.fragments.first.region).to eq('footnote')
+      expect(document.streams.map(&:flow)).to eq(['body', 'footnote', 'annotation'])
+      footnote_stream = document.streams.find { |stream| stream.flow == 'footnote' }
+      expect(footnote_stream.fragments.first.region).to eq('footnote')
+      annotation_stream = document.streams.find { |stream| stream.flow == 'annotation' }
+      expect(annotation_stream.fragments.first.region).to eq('footnote')
+      expect(annotation_stream.fragments.first.item_range).to eq([0, 1])
       note = document.structure.children.find { |node| node.role == 'Note' }
       expect(note).not_to be_nil
       expect(SchemaValidator.errors('psm', Arrolio::Psm::Serializer.to_h(document))).to eq([])

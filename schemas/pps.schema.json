@@ -222,6 +222,15 @@
         "font": {
           "$ref": "common.schema.json#/$defs/id"
         },
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        },
         "glyphs": {
           "type": "array",
           "items": {

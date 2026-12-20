@@ -22,7 +22,7 @@ module Arrolio
         LayoutDocument.new(
           document: build_document_info(document),
           pages: psm_pages,
-          streams: build_streams(psm_pages),
+          streams: build_streams(psm_pages, annotations, anchors),
           anchors: anchors,
           structure: build_structure(psm_pages),
           annotations: annotations,
@@ -227,9 +227,20 @@ module Arrolio
         measurer = GlyphMeasurer.new(font_name: font)
         advances = text.each_char.map { |char| measurer.advance_width(char, font_size: size) }
         decorations = style.underline ? [RunDecoration.new(kind: 'underline', side: 'under')] : nil
+        shift_y = case run.baseline_shift
+                  when :sub then size * 0.2
+                  when :sup then -size * 0.4
+                  else 0.0
+                  end
+        x_offset = placed.x_offset.to_f
+        offsets = if x_offset.zero? && shift_y.zero?
+                    nil
+                  else
+                    [Point.new(x: x_offset, y: shift_y)]
+                  end
         TextRun.new(
           id: id, font: font, font_size: size, text: text, advances: advances,
-          direction: 'ltr', orientation: 'upright',
+          offsets: offsets, direction: 'ltr', orientation: 'upright',
           style: style_from_definition(style), decorations: decorations
         )
       end
@@ -302,7 +313,7 @@ module Arrolio
         )
       end
 
-      def build_streams(psm_pages)
+      def build_streams(psm_pages, annotations = [], anchors = [])
         streams = []
         fragments = []
         psm_pages.each_with_index do |page, index|
@@ -324,7 +335,53 @@ module Arrolio
           streams << Stream.new(id: 'stream-footnote', flow: 'footnote',
                                 fragments: footnote_fragments)
         end
+
+        annotation_fragments = build_annotation_fragments(psm_pages, annotations, anchors)
+        unless annotation_fragments.empty?
+          streams << Stream.new(id: 'stream-annotation', flow: 'annotation',
+                                fragments: annotation_fragments)
+        end
         streams
+      end
+
+      def build_annotation_fragments(psm_pages, annotations, anchors)
+        anchor_boxes = anchors.to_h { |anchor| [anchor.id, anchor.box_id] }
+        fragments = []
+        annotations.each do |annotation|
+          page, region, item_range = annotation_fragment_target(psm_pages, annotation,
+                                                                anchor_boxes[annotation.anchor])
+          next unless page
+
+          slot = fragments.count { |fragment| fragment.page == page.number } + 1
+          fragments << Fragment.new(
+            id: "frag-annotation-#{page.number}-#{slot}", page: page.number,
+            region: region.name, item_range: item_range, break_kind: 'none'
+          )
+        end
+        fragments
+      end
+
+      def annotation_fragment_target(psm_pages, annotation, box_id)
+        psm_pages.each do |page|
+          page.regions.each do |region|
+            index = region.items.index { |item| item.id == box_id }
+            return [page, region, [index, index + 1]] if index
+          end
+        end
+        page = psm_pages.find do |candidate|
+          candidate.regions.any? { |region| rect_overlaps?(region.rect, annotation.rect) }
+        end
+        return [nil, nil, nil] unless page
+
+        region = page.regions.find { |candidate| rect_overlaps?(candidate.rect, annotation.rect) }
+        [page, region, [0, region.items.length]]
+      end
+
+      def rect_overlaps?(first, second)
+        return false unless first && second
+
+        first.x < second.x + second.width && second.x < first.x + first.width &&
+          first.y < second.y + second.height && second.y < first.y + first.height
       end
 
       def build_footnote_fragments(psm_pages)

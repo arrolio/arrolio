@@ -50,9 +50,17 @@ module Arrolio
       def lower_text_block(block, ops, context, mcid)
         struct_id = context[:struct_ids][block.id]
         ops << BeginMarkedContentOp.new(tag: 'P', mcid: mcid, struct_id: struct_id) if struct_id
+        block_anchors = context[:anchors][block.id]
+        char_offset = 0
         block.lines.each do |line|
           line.items.each do |run|
-            ops << GlyphTextOp.new(run: glyph_run(run, line, context))
+            next unless run.is_a?(Psm::TextRun)
+
+            length = run_length(run)
+            range = [char_offset, char_offset + length]
+            anchors = run_anchors(block_anchors, range)
+            ops << GlyphTextOp.new(run: glyph_run(run, line, context, anchors))
+            char_offset += length
           end
         end
         ops << EndMarkedContentOp.new if struct_id
@@ -72,26 +80,57 @@ module Arrolio
         ops << DrawOp.new(body: PathDraw.new(path: path.path, style: path.style))
       end
 
-      def glyph_run(run, line, context)
+      def glyph_run(run, line, context, anchors)
+        baseline = line.baseline
+        offsets = run.offsets
+        if offsets && !offsets.empty?
+          first = offsets.first
+          uniform = offsets.all? { |point| point.x == first.x && point.y == first.y }
+          if uniform && (!first.x.zero? || !first.y.zero?)
+            baseline = Psm::Point.new(x: baseline.x + first.x, y: baseline.y + first.y)
+            offsets = nil
+          end
+        end
         GlyphRun.new(
           font: context[:fonts_by_name][run.font],
+          id: run.id,
+          anchors: anchors,
           glyphs: run.glyphs,
           text: run.text,
           advances: run.advances,
-          offsets: run.offsets,
+          offsets: offsets,
           direction: run.direction,
           orientation: run.orientation,
-          baseline: line.baseline,
+          baseline: baseline,
           font_size: run.font_size,
           style: run.style
         )
+      end
+
+      def run_length(run)
+        return run.text.length if run.text && !run.text.empty?
+
+        run.glyphs ? run.glyphs.length : 0
+      end
+
+      def run_anchors(block_anchors, range)
+        return nil unless block_anchors
+
+        anchors = block_anchors.filter_map do |id, glyph_range|
+          next id if glyph_range.nil?
+
+          start_offset, end_offset = glyph_range
+          id if start_offset < range[1] && range[0] < end_offset
+        end
+        anchors.empty? ? nil : anchors
       end
 
       def build_context(document)
         context = {
           fonts: {}, images: {},
           fonts_by_name: {}, images_by_ref: {},
-          struct_ids: index_structure(document.structure)
+          struct_ids: index_structure(document.structure),
+          anchors: index_anchors(document.anchors)
         }
         document.pages.each do |page|
           page.regions.each do |region|
@@ -138,6 +177,15 @@ module Arrolio
         when /\.svg\z/ then 'svg'
         else 'png'
         end
+      end
+
+      def index_anchors(anchors)
+        map = {}
+        Array(anchors).each do |anchor|
+          id = anchor.id || "anchor-#{anchor.box_id}"
+          (map[anchor.box_id] ||= []) << [id, anchor.glyph_range]
+        end
+        map
       end
 
       def index_structure(node)
