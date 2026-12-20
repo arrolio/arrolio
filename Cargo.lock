@@ -40,7 +40,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 [[package]]
 name = "arrolio"
 version = "0.1.0"
-source = "git+https://github.com/arrolio/arrolio-rs?rev=9e9f9244ce76016d559ff636c203b4df60c70f4a#9e9f9244ce76016d559ff636c203b4df60c70f4a"
+source = "git+https://github.com/arrolio/arrolio-rs?rev=80ee31adc9e91d5e00b75f470e7a6c76512c7488#80ee31adc9e91d5e00b75f470e7a6c76512c7488"
 dependencies = [
  "claricle-pdf",
  "flate2",
