@@ -209,7 +209,7 @@ jobs:
 
       - name: Install and test gem
         run: |
-          gem install pkg/arrolio-*.gem --verbose
+          gem install pkg/arrolio-*.gem --verbose --ignore-dependencies
           ruby .github/scripts/test_installed_gem.rb
 
   source:
