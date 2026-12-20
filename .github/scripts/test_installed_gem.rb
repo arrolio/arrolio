@@ -29,12 +29,17 @@ begin
 rescue LoadError => e
   # A transitive pure-Ruby dependency may have no precompiled binary on some
   # platforms (e.g. nokogiri ships no aarch64-mingw-ucrt gem); the native
-  # extension smoke only needs the gem's own loader.
+  # extension smoke only needs the gem's own loader. Gem activation fails
+  # before adding the gem's lib dir, so add it explicitly.
   begin
+    spec = Gem::Specification.find { |candidate| candidate.name == 'arrolio' }
+    raise LoadError, 'arrolio gem specification not found' unless spec
+
+    $LOAD_PATH.unshift(File.join(spec.full_gem_path, 'lib'))
     require 'arrolio/native'
     pass!("arrolio native loader loaded (full gem dependencies unavailable: #{e.message})")
-  rescue LoadError
-    fail!("Could not load arrolio: #{e.message}")
+  rescue LoadError => inner
+    fail!("Could not load arrolio: #{e.message} (#{inner.message})")
   end
 end
 
