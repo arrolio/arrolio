@@ -1,0 +1,108 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Verifies the INSTALLED arrolio gem (run after `gem install pkg/arrolio-*.gem`,
+# not from the source tree). Exercises the native Rust extension through the
+# Arrolio::Native surface with an in-memory sample flavor (no flavor
+# artifacts ship in the gem), and falls back to reporting the pure-Ruby path
+# when the extension is unavailable (e.g. the source gem or the x64-mingw32
+# stub).
+
+require 'json'
+require 'rbconfig'
+
+FIXTURES = File.expand_path('fixtures', __dir__)
+
+def fail!(message)
+  puts "  FAIL: #{message}"
+  exit 1
+end
+
+def pass!(message)
+  puts "  PASS: #{message}"
+end
+
+puts 'Test 1: Loading arrolio...'
+begin
+  require 'arrolio'
+  pass! "arrolio #{Arrolio::VERSION} loaded from #{Arrolio.method(:autoload?).owner rescue 'gem'}"
+rescue LoadError => e
+  fail!("Could not load arrolio: #{e.message}")
+end
+
+puts 'Test 2: Native extension...'
+unless Arrolio::Native.available?
+  fail!('Arrolio::Native is not available: the installed gem did not ship a loadable native extension')
+end
+version = Arrolio::Native.version
+fail!('native version is empty') if version.to_s.empty?
+pass!("Arrolio::Native #{version} loaded (#{RUBY_PLATFORM})")
+
+puts 'Test 3: Engine artifacts through Arrolio::Native...'
+xml = File.read(File.join(FIXTURES, 'sample.xml'))
+options = {
+  flavor: {
+    name: 'sample',
+    layout_spec: File.read(File.join(FIXTURES, 'layout_spec.yml')),
+    adapter_rules: File.read(File.join(FIXTURES, 'adapter_rules.yml')),
+    flow_rules: File.read(File.join(FIXTURES, 'flow_rules.yml'))
+  }
+}
+
+layout = Arrolio::Native.layout_json(xml, '', options)
+fail!('layout.json lacks the arrolio.psm schema') unless layout.include?('"schema": "arrolio.psm"')
+pass!("layout.json #{layout.bytesize} bytes (arrolio.psm)")
+
+pps = Arrolio::Native.pps_json(xml, '', options)
+fail!('pps.json lacks arrolio.pps') unless pps.include?('arrolio.pps')
+pass!("pps.json #{pps.bytesize} bytes")
+
+diagnostics = Arrolio::Native.diagnostics_json(xml, '', options)
+fail!('diagnostics.json lacks arrolio.diagnostics') unless diagnostics.include?('arrolio.diagnostics')
+pass!("diagnostics.json #{diagnostics.bytesize} bytes")
+
+content = Arrolio::Native.content_json(xml, '', options)
+fail!('content.json lacks arrolio.content') unless content.include?('arrolio.content')
+pass!("content.json #{content.bytesize} bytes")
+
+svg_pages = Arrolio::Native.render_svg_pages(xml, '', options)
+fail!('render_svg_pages returned no pages') unless svg_pages.is_a?(Array) && !svg_pages.empty?
+fail!('svg page lacks <svg>') unless svg_pages.first.include?('<svg')
+pass!("svg pages: #{svg_pages.length}")
+
+html = Arrolio::Native.render_html(xml, '', options)
+fail!('render_html returned no HTML') unless html.include?('<html')
+pass!("html #{html.bytesize} bytes")
+
+epub = Arrolio::Native.render_epub(xml, '', options)
+fail!('render_epub did not return a ZIP archive') unless epub.b.start_with?('PK')
+pass!("epub #{epub.bytesize} bytes")
+
+puts 'Test 4: PDF render through Arrolio::Native...'
+pdf = Arrolio::Native.render_pdf(xml, '', options)
+fail!('render_pdf did not return a PDF header') unless pdf.b.start_with?('%PDF-')
+pass!("pdf #{pdf.bytesize} bytes")
+
+conformance_pdf = Arrolio::Native.render_pdf(xml, '', options.merge(conformance: 'pdfa4'))
+fail!('PDF/A-4 render lacks pdfaid') unless conformance_pdf.b.include?('pdfaid')
+pass!("pdf/a-4 #{conformance_pdf.bytesize} bytes")
+
+puts 'Test 5: Option validation and model-language helpers...'
+begin
+  Arrolio::Native.layout_json(xml, '/nonexistent/arrolio-flavor')
+  fail!('layout_json succeeded on a missing flavor')
+rescue RuntimeError => e
+  fail!('error message missing') if e.message.empty?
+  pass!("missing flavor error: #{e.message[0, 60]}")
+end
+
+fail!('detect_dialect(psm) wrong') unless Arrolio::Native.detect_dialect("psm\n") == 'psm'
+summary = Arrolio::Native.validate_json(
+  JSON.generate(schema: 'arrolio.content', schema_version: '0.1.0', meta: {}, body: [])
+)
+fail!('validate_json summary wrong') unless summary.include?('"kind":"content"')
+pass!('model-language helpers work')
+
+puts ''
+puts "All tests passed on #{RUBY_PLATFORM} (ruby #{RUBY_VERSION})!"
+exit 0

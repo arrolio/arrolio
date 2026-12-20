@@ -9,6 +9,25 @@ RuboCop::RakeTask.new
 
 task default: [:spec, :rubocop]
 
+GEMSPEC = Gem::Specification.load('arrolio.gemspec')
+
+# Load rake tasks from rakelib/ (native extension compile task).
+Dir.glob('rakelib/*.rake').each { |r| load r }
+
+namespace :gem do
+  desc 'Build the source gem (compiles the extension on install)'
+  task 'native:any' do
+    sh 'rake gem:platform:any gem'
+  end
+
+  desc 'Define the gem task to build on any platform (compile on install)'
+  task 'platform:any' do
+    spec = Gem::Specification.load('arrolio.gemspec').dup
+    task = Gem::PackageTask.new(spec)
+    task.define
+  end
+end
+
 namespace :flavor do
   GENERATOR = File.expand_path('scripts/xsl_to_config.rb', __dir__)
 

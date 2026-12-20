@@ -54,4 +54,5 @@ module Arrolio
   autoload :FontScanner, 'arrolio/font_scanner'
   autoload :Composer, 'arrolio/composer'
   autoload :MathML, 'arrolio/math_ml'
+  autoload :Native, 'arrolio/native'
 end

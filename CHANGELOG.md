@@ -117,6 +117,29 @@ All notable changes to the arrolio gem will be documented in this file.
 * Development dependency: `json_schemer` (schema validation only; no
   runtime dependency added to the gemspec).
 
+### Added — 2026-12-20 (precompiled native gems: arrolio_native, cross-gem, release)
+
+* `ext/arrolio_native`: magnus/rb-sys extension crate wrapping the
+  `arrolio-rs` engine (`Arrolio::Native` module functions); `extconf.rb`
+  emits a no-op Makefile on non-CRuby engines or with `ARROLIO_PURE_RUBY=1`
+  so the ruby-platform gem always installs.
+* `lib/arrolio/native.rb`: lazy `Arrolio::Native` loader + option-hash
+  wrappers (`layout_json`, `pps_json`, `diagnostics_json`, `content_json`,
+  `render_pdf`, `render_svg_pages`, `render_html`, `render_epub`,
+  `validate_json`, `detect_dialect`, `format_model_language`); the
+  pure-Ruby backend remains the reference oracle.
+* `arrolio.gemspec`: `extensions` + `rb_sys` dependency; `rakelib/compile.rake`
+  (`RbSys::ExtensionTask`), `gem:native:any` / `gem:platform:any` tasks.
+* `.github/workflows/gem-build.yml` and `release.yml` (adapted from
+  parsanol-ruby): `oxidize-rb/cross-gem` matrix for Ruby 3.2–4.0 across
+  linux x86_64/aarch64 (glibc+musl), darwin arm64/x86_64 and mingw ucrt
+  x64/arm64 with a `pre-script` that builds static libleptris
+  (`.github/scripts/build-libleptris-static.sh`), the lib-only
+  `x64-mingw32` stub, per-platform installed-gem smoke tests, and the
+  trusted-publishing release job.
+* `build_mingw32_stub.rb`, `.github/scripts/test_installed_gem.rb` and
+  fixtures.
+
 ### Added — 2026-08-01 (initial scaffold)
 
 * Project skeleton: gemspec, Gemfile, Rakefile, README.adoc, LICENSE,

@@ -1,0 +1,21 @@
+# Arrolio Native Extension
+#
+# magnus / rb-sys wrapper around the arrolio Rust engine. The extension
+# defines the Arrolio::Native module functions; lib/arrolio/native.rb
+# wraps them and keeps the pure-Ruby backend as the fallback/oracle.
+[package]
+name = "arrolio_native"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Magnus native extension for the Arrolio Ruby runtime"
+license = "BSD-2-Clause"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rb-sys = { version = "0.9.124", features = ["global-allocator"] }
+magnus = "0.9"
+arrolio = { git = "https://github.com/arrolio/arrolio-rs", rev = "489e99a42ead782f3fec534db9e760d81bed6539", features = ["ruby"] }
