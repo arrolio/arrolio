@@ -10,3 +10,16 @@
 /Gemfile.lock
 /*.gem
 /out.pdf
+/target/
+ext/arrolio_native/target/
+ext/arrolio_native/Makefile
+ext/arrolio_native/mkmf.log
+ext/arrolio_native/*.so
+ext/arrolio_native/*.bundle
+ext/arrolio_native/*.bundle.dSYM/
+ext/arrolio_native/*.dll
+lib/arrolio/*/arrolio_native.so
+lib/arrolio/*/arrolio_native.bundle
+lib/arrolio/arrolio_native.so
+lib/arrolio/arrolio_native.bundle
+lib/arrolio/arrolio_native.dll

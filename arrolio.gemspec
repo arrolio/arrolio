@@ -42,13 +42,18 @@ Gem::Specification.new do |spec|
     `git ls-files -z`.split("\x0").reject do |f|
       (f == __FILE__) ||
         f.match(%r{\A(?:(?:bin|test|spec|features)/|\.(?:git|travis|circleci)|appveyor)}) ||
-        f.start_with?('flavors/')
+        f.start_with?('flavors/', 'ext/arrolio_native/target/')
     end
   end
   spec.bindir = 'exe'
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ['lib']
 
+  # Rust native extension (magnus/rb-sys); precompiled platform gems carry
+  # the compiled extension, the ruby-platform gem compiles it on install.
+  spec.extensions = ['ext/arrolio_native/extconf.rb']
+
+  spec.add_dependency 'rb_sys', '~> 0.9.39'
   spec.add_dependency 'fontisan', '>= 0.4.45', '< 1.0'
   spec.add_dependency 'fontist', '~> 1.0'
   spec.add_dependency 'mml', '~> 2.4'

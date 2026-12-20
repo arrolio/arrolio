@@ -6,6 +6,7 @@ gemspec
 
 gem 'pry', '~> 0.14'
 gem 'rake', '~> 13.0'
+gem 'rake-compiler', '~> 1.2'
 gem 'rspec', '~> 3.13'
 gem 'rubocop', '~> 1.75'
 gem 'rubocop-performance', '~> 1.23'
