@@ -132,6 +132,8 @@ All notable changes to the arrolio gem will be documented in this file.
   options hashes or hash-key lookups; a flavor directory (String or
   Pathname) is accepted in place of a Flavor object. The pure-Ruby backend
   remains the reference oracle.
+* `Arrolio::Native::Pipeline` binds a flavor and keyword options once for
+  reuse across documents, alongside `spec/arrolio/native_spec.rb`.
 * `arrolio.gemspec`: `extensions` + `rb_sys` dependency; `rakelib/compile.rake`
   (`RbSys::ExtensionTask`), `gem:native:any` / `gem:platform:any` tasks.
 * `.github/workflows/gem-build.yml` and `release.yml` (adapted from

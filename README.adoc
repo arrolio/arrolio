@@ -72,6 +72,31 @@ Arrolio.compose("out.pdf") do |doc|
 end
 ----
 
+== Native engine
+
+Precompiled native gems (Ruby 3.2–4.0 on Linux x86_64/aarch64, macOS
+arm64/x86_64 and Windows mingw ucrt x64/arm64) bundle the Rust engine as
+`arrolio_native`. The typed Ruby API is `Arrolio::Native`:
+
+[source,ruby]
+----
+require "arrolio"
+
+flavor = Arrolio::Native::Flavor.load("/path/to/flavor", name: "sample")
+metadata = Arrolio::Native::Metadata.new(title: "Sample", lang: "en")
+
+layout = Arrolio::Native.layout_json(xml, flavor)
+pdf    = Arrolio::Native.render_pdf(xml, flavor, metadata: metadata, conformance: :pdfa4)
+
+pipeline = Arrolio::Native::Pipeline.new(flavor, metadata: metadata)
+svg_pages = pipeline.render_svg_pages(xml)
+----
+
+A flavor directory path (`String` or `Pathname`) is accepted in place of a
+`Flavor` object. `Arrolio::Native.available?` reports whether the compiled
+extension loaded; otherwise the pure-Ruby engine remains the reference.
+Specifications: https://www.arrolio.org/docs/
+
 == Where Arrolio's responsibilities end
 
 Arrolio deliberately does *not* own:
