@@ -40,7 +40,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 [[package]]
 name = "arrolio"
 version = "0.1.0"
-source = "git+https://github.com/arrolio/arrolio-rs?rev=36f6d7fa371e55215ec9570f01754fff117476e9#36f6d7fa371e55215ec9570f01754fff117476e9"
+source = "git+https://github.com/arrolio/arrolio-rs?rev=3228e606c94a7e28287925ecf5393f630c1cee1d#3228e606c94a7e28287925ecf5393f630c1cee1d"
 dependencies = [
  "claricle-pdf",
  "flate2",
@@ -362,9 +362,9 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "leptris"
-version = "1.10.0"
+version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b607ee190bdadb6a1164a673eada9bbeae73be54b0f54fd800f7e6967e7ebbe"
+checksum = "e70a70d22f3d05f4ede56b7f90eafe910b332ef9c185d74656ff6f1688312787"
 dependencies = [
  "cc",
  "js-sys",
