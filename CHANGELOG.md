@@ -123,11 +123,15 @@ All notable changes to the arrolio gem will be documented in this file.
   `arrolio-rs` engine (`Arrolio::Native` module functions); `extconf.rb`
   emits a no-op Makefile on non-CRuby engines or with `ARROLIO_PURE_RUBY=1`
   so the ruby-platform gem always installs.
-* `lib/arrolio/native.rb`: lazy `Arrolio::Native` loader + option-hash
-  wrappers (`layout_json`, `pps_json`, `diagnostics_json`, `content_json`,
+* `lib/arrolio/native.rb`: lazy `Arrolio::Native` loader and typed Ruby
+  API — `Arrolio::Native::Flavor` (`.new`, `.load(directory)`),
+  `Arrolio::Native::Metadata`, explicit keyword arguments on every entry
+  point (`layout_json`, `pps_json`, `diagnostics_json`, `content_json`,
   `render_pdf`, `render_svg_pages`, `render_html`, `render_epub`,
-  `validate_json`, `detect_dialect`, `format_model_language`); the
-  pure-Ruby backend remains the reference oracle.
+  `validate_json`, `detect_dialect`, `format_model_language`) with no
+  options hashes or hash-key lookups; a flavor directory (String or
+  Pathname) is accepted in place of a Flavor object. The pure-Ruby backend
+  remains the reference oracle.
 * `arrolio.gemspec`: `extensions` + `rb_sys` dependency; `rakelib/compile.rake`
   (`RbSys::ExtensionTask`), `gem:native:any` / `gem:platform:any` tasks.
 * `.github/workflows/gem-build.yml` and `release.yml` (adapted from
