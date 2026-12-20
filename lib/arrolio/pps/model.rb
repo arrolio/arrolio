@@ -13,8 +13,8 @@ module Arrolio
     PathDraw = Struct.new(:path, :style, keyword_init: true)
     ImageDraw = Struct.new(:image, :rect, keyword_init: true)
 
-    GlyphRun = Struct.new(:font, :glyphs, :text, :advances, :offsets, :direction, :orientation,
-                          :baseline, :font_size, :style, keyword_init: true)
+    GlyphRun = Struct.new(:font, :id, :anchors, :glyphs, :text, :advances, :offsets, :direction,
+                          :orientation, :baseline, :font_size, :style, keyword_init: true)
 
     DrawOp = Struct.new(:body, keyword_init: true)
     GlyphTextOp = Struct.new(:run, keyword_init: true)

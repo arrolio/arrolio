@@ -69,6 +69,8 @@ module Arrolio
       def glyph_run_hash(run)
         compact(
           'font' => run.font.to_s,
+          'id' => run.id,
+          'anchors' => run.anchors,
           'glyphs' => run.glyphs,
           'text' => run.text,
           'advances' => run.advances&.map(&:to_f),

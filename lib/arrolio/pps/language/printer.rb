@@ -174,6 +174,14 @@ module Arrolio
         def glyph_run_fields(run, path)
           require_class(run, GlyphRun, path)
           fields = [['font', ModelLanguage.string_value(run.font, "#{path}.font")]]
+          unless run.id.nil?
+            fields << ['id', ModelLanguage.string_value(run.id, "#{path}.id")]
+          end
+          if run.anchors
+            fields << ['anchors', list(run.anchors, "#{path}.anchors") do |anchor, p|
+              ModelLanguage.string_value(anchor, p)
+            end]
+          end
           if run.glyphs
             fields << ['glyphs', list(run.glyphs, "#{path}.glyphs") do |glyph, p|
               ModelLanguage.integer_value(glyph, p)

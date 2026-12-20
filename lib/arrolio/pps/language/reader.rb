@@ -7,8 +7,8 @@ module Arrolio
       # Pps::Serializer.to_h).
       module Reader
         ROOT_KEYS = ['schema', 'schema_version', 'page', 'ops', 'resources'].freeze
-        GLYPH_RUN_FIELDS = ['font', 'glyphs', 'text', 'advances', 'offsets', 'direction', 'orientation', 'baseline',
-                            'size', 'style'].freeze
+        GLYPH_RUN_FIELDS = ['font', 'id', 'anchors', 'glyphs', 'text', 'advances', 'offsets',
+                            'direction', 'orientation', 'baseline', 'size', 'style'].freeze
 
         module_function
 
@@ -122,6 +122,8 @@ module Arrolio
           model.expect_fields(hash, GLYPH_RUN_FIELDS, path)
           GlyphRun.new(
             font: model.expect_string(model.required(hash, 'font', path), "#{path}.font"),
+            id: model.optional_string(hash, 'id', path),
+            anchors: read_string_list(hash, 'anchors', path),
             glyphs: read_integer_list(hash, 'glyphs', path),
             text: model.optional_string(hash, 'text', path),
             advances: read_advances(hash, path),
@@ -144,6 +146,15 @@ module Arrolio
 
           list(value, "#{path}.advances") do |item, p|
             ModelLanguage::Contract.expect_number(item, p)
+          end
+        end
+
+        def read_string_list(hash, key, path)
+          value = hash[key]
+          return nil if value.nil?
+
+          list(value, "#{path}.#{key}") do |item, p|
+            ModelLanguage::Contract.expect_string(item, p)
           end
         end
 
