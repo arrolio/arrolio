@@ -53,50 +53,45 @@ pass!("Arrolio::Native #{version} loaded (#{RUBY_PLATFORM})")
 
 puts 'Test 3: Engine artifacts through Arrolio::Native...'
 xml = File.read(File.join(FIXTURES, 'sample.xml'))
-options = {
-  flavor: {
-    name: 'sample',
-    layout_spec: File.read(File.join(FIXTURES, 'layout_spec.yml')),
-    adapter_rules: File.read(File.join(FIXTURES, 'adapter_rules.yml')),
-    flow_rules: File.read(File.join(FIXTURES, 'flow_rules.yml'))
-  }
-}
+flavor = Arrolio::Native::Flavor.load(FIXTURES, name: 'sample')
 
-layout = Arrolio::Native.layout_json(xml, '', options)
+layout = Arrolio::Native.layout_json(xml, flavor)
 fail!('layout.json lacks the arrolio.psm schema') unless layout.include?('"schema": "arrolio.psm"')
 pass!("layout.json #{layout.bytesize} bytes (arrolio.psm)")
 
-pps = Arrolio::Native.pps_json(xml, '', options)
+pps = Arrolio::Native.pps_json(xml, flavor)
 fail!('pps.json lacks arrolio.pps') unless pps.include?('arrolio.pps')
 pass!("pps.json #{pps.bytesize} bytes")
 
-diagnostics = Arrolio::Native.diagnostics_json(xml, '', options)
+# A flavor directory path is accepted as well as an in-memory Flavor.
+diagnostics = Arrolio::Native.diagnostics_json(xml, FIXTURES)
 fail!('diagnostics.json lacks arrolio.diagnostics') unless diagnostics.include?('arrolio.diagnostics')
-pass!("diagnostics.json #{diagnostics.bytesize} bytes")
+pass!("diagnostics.json #{diagnostics.bytesize} bytes (flavor directory)")
 
-content = Arrolio::Native.content_json(xml, '', options)
+content = Arrolio::Native.content_json(xml, flavor)
 fail!('content.json lacks arrolio.content') unless content.include?('arrolio.content')
 pass!("content.json #{content.bytesize} bytes")
 
-svg_pages = Arrolio::Native.render_svg_pages(xml, '', options)
+svg_pages = Arrolio::Native.render_svg_pages(xml, flavor)
 fail!('render_svg_pages returned no pages') unless svg_pages.is_a?(Array) && !svg_pages.empty?
 fail!('svg page lacks <svg>') unless svg_pages.first.include?('<svg')
 pass!("svg pages: #{svg_pages.length}")
 
-html = Arrolio::Native.render_html(xml, '', options)
+html = Arrolio::Native.render_html(xml, flavor)
 fail!('render_html returned no HTML') unless html.include?('<html')
 pass!("html #{html.bytesize} bytes")
 
-epub = Arrolio::Native.render_epub(xml, '', options)
+epub = Arrolio::Native.render_epub(xml, flavor)
 fail!('render_epub did not return a ZIP archive') unless epub.b.start_with?('PK')
 pass!("epub #{epub.bytesize} bytes")
 
 puts 'Test 4: PDF render through Arrolio::Native...'
-pdf = Arrolio::Native.render_pdf(xml, '', options)
+metadata = Arrolio::Native::Metadata.new(title: 'Smoke', lang: 'en', author: 'Arrolio')
+pdf = Arrolio::Native.render_pdf(xml, flavor, metadata: metadata)
 fail!('render_pdf did not return a PDF header') unless pdf.b.start_with?('%PDF-')
 pass!("pdf #{pdf.bytesize} bytes")
 
-conformance_pdf = Arrolio::Native.render_pdf(xml, '', options.merge(conformance: 'pdfa4'))
+conformance_pdf = Arrolio::Native.render_pdf(xml, flavor, metadata: metadata, conformance: :pdfa4)
 fail!('PDF/A-4 render lacks pdfaid') unless conformance_pdf.b.include?('pdfaid')
 pass!("pdf/a-4 #{conformance_pdf.bytesize} bytes")
 
@@ -107,6 +102,13 @@ begin
 rescue RuntimeError => e
   fail!('error message missing') if e.message.empty?
   pass!("missing flavor error: #{e.message[0, 60]}")
+end
+
+begin
+  Arrolio::Native.layout_json(xml, 42)
+  fail!('layout_json accepted a non-flavor argument')
+rescue ArgumentError
+  pass!('invalid flavor argument rejected')
 end
 
 fail!('detect_dialect(psm) wrong') unless Arrolio::Native.detect_dialect("psm\n") == 'psm'
