@@ -53,12 +53,12 @@ Gem::Specification.new do |spec|
   # the compiled extension, the ruby-platform gem compiles it on install.
   spec.extensions = ['ext/arrolio_native/extconf.rb']
 
-  spec.add_dependency 'rb_sys', '~> 0.9.39'
   spec.add_dependency 'fontisan', '>= 0.4.45', '< 1.0'
   spec.add_dependency 'fontist', '~> 1.0'
   spec.add_dependency 'mml', '~> 2.4'
   spec.add_dependency 'nokogiri'
   spec.add_dependency 'parsanol', '~> 1.8'
   spec.add_dependency 'pdfrb', '~> 0.7'
+  spec.add_dependency 'rb_sys', '~> 0.9.39'
   spec.add_dependency 'rexml'
 end
