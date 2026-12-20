@@ -4,6 +4,17 @@ name: Build gems
 on:
   workflow_call:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ext/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'arrolio.gemspec'
+      - 'lib/arrolio/native.rb'
+      - 'rakelib/**'
+      - 'build_mingw32_stub.rb'
+      - '.github/scripts/**'
+      - '.github/workflows/gem-build.yml'
   push:
     branches: [main, master, "cross-gem/*", "pkg/*"]
 
