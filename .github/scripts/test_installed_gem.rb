@@ -95,6 +95,13 @@ conformance_pdf = Arrolio::Native.render_pdf(xml, flavor, metadata: metadata, co
 fail!('PDF/A-4 render lacks pdfaid') unless conformance_pdf.b.include?('pdfaid')
 pass!("pdf/a-4 #{conformance_pdf.bytesize} bytes")
 
+pipeline = Arrolio::Native::Pipeline.new(flavor, metadata: metadata, conformance: :pdfa4)
+pipeline_layout = pipeline.layout_json(xml)
+fail!('pipeline layout.json lacks arrolio.psm') unless pipeline_layout.include?('"schema": "arrolio.psm"')
+pipeline_pdf = pipeline.render_pdf(xml)
+fail!('pipeline render_pdf lacks the pdfaid marker') unless pipeline_pdf.b.include?('pdfaid')
+pass!("pipeline layout #{pipeline_layout.bytesize} bytes, pdf #{pipeline_pdf.bytesize} bytes")
+
 puts 'Test 5: Option validation and model-language helpers...'
 begin
   Arrolio::Native.layout_json(xml, '/nonexistent/arrolio-flavor')

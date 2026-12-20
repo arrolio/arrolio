@@ -90,6 +90,61 @@ module Arrolio
       end
     end
 
+    # Binds a flavor and engine options for reuse across documents.
+    #
+    #   pipeline = Arrolio::Native::Pipeline.new(flavor, metadata: metadata)
+    #   pipeline.layout_json(xml)
+    #   pipeline.render_pdf(xml)
+    class Pipeline
+      attr_reader :flavor, :options
+
+      def initialize(flavor, **options)
+        @flavor = flavor
+        @options = options.freeze
+        freeze
+      end
+
+      # Runs the flavor pipeline and returns the canonical PSM `layout.json`.
+      def layout_json(xml)
+        Native.layout_json(xml, flavor, **options)
+      end
+
+      # Runs the flavor pipeline and returns the canonical PPS artifact.
+      def pps_json(xml)
+        Native.pps_json(xml, flavor, **options)
+      end
+
+      # Runs the flavor pipeline and returns the canonical `diagnostics.json`.
+      def diagnostics_json(xml)
+        Native.diagnostics_json(xml, flavor, **options)
+      end
+
+      # Converts flavor XML to the Content model and returns `content.json`.
+      def content_json(xml)
+        Native.content_json(xml, flavor, **options)
+      end
+
+      # Renders flavor XML to multi-page PDF bytes (binary String).
+      def render_pdf(xml)
+        Native.render_pdf(xml, flavor, **options)
+      end
+
+      # Renders the PPS pages as SVG preview documents (Array of Strings).
+      def render_svg_pages(xml)
+        Native.render_svg_pages(xml, flavor, **options)
+      end
+
+      # Renders the flavor pipeline as a fixed-layout HTML5 document.
+      def render_html(xml)
+        Native.render_html(xml, flavor, **options)
+      end
+
+      # Packages the flavor pipeline as a fixed-layout EPUB 3 (binary String).
+      def render_epub(xml)
+        Native.render_epub(xml, flavor, **options)
+      end
+    end
+
     class << self
       # Whether the compiled native extension loaded successfully.
       def available?
