@@ -14,3 +14,7 @@ on:
 jobs:
   rake:
     uses: metanorma/ci/.github/workflows/generic-rake.yml@main
+    secrets:
+      # The tests-passed cascade uses repository-dispatch; GITHUB_TOKEN
+      # cannot dispatch workflows, so pass the PAT when available.
+      pat_token: ${{ secrets.ARROLIO_CI_PAT_TOKEN || secrets.GITHUB_TOKEN }}
