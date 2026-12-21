@@ -100,6 +100,150 @@
         },
         "character_grid": {
           "$ref": "common.schema.json#/$defs/character_grid"
+        },
+        "furniture": {
+          "$ref": "#/$defs/classical_furniture"
+        }
+      },
+      "additionalProperties": false
+    },
+    "classical_furniture": {
+      "type": "object",
+      "description": "Classical Chinese book page furniture (古籍版式): frame (版框), column rules (界行), leaf center (版心) with fish-tail marks (魚尾), running head (書眉) and colophon (牌記).",
+      "properties": {
+        "writing_mode": {
+          "$ref": "common.schema.json#/$defs/writing_mode"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame_spec"
+        },
+        "column_rules": {
+          "$ref": "#/$defs/column_rules_spec"
+        },
+        "fish_tail": {
+          "$ref": "#/$defs/fish_tail_spec"
+        },
+        "leaf_center": {
+          "$ref": "#/$defs/leaf_center_spec"
+        },
+        "running_head": {
+          "$ref": "#/$defs/running_head_spec"
+        },
+        "colophon": {
+          "$ref": "#/$defs/colophon_spec"
+        }
+      },
+      "additionalProperties": false
+    },
+    "frame_spec": {
+      "type": "object",
+      "properties": {
+        "inset": {
+          "$ref": "common.schema.json#/$defs/length"
+        },
+        "stroke_width": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        },
+        "double": {
+          "type": "boolean"
+        },
+        "gap": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "column_rules_spec": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "width": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        },
+        "inset": {
+          "$ref": "common.schema.json#/$defs/length"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fish_tail_spec": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "enum": ["top", "bottom", "both"]
+        },
+        "size": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        },
+        "filled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "leaf_center_spec": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        },
+        "side": {
+          "enum": ["start", "end", "center"]
+        },
+        "text": {
+          "type": "string"
+        },
+        "size": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "running_head_spec": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "volume": {
+          "type": "string"
+        },
+        "size": {
+          "$ref": "common.schema.json#/$defs/positive_number"
+        },
+        "align": {
+          "enum": ["left", "right", "center", "top", "bottom", "start", "end", "justify"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "colophon_spec": {
+      "type": "object",
+      "properties": {
+        "corner": {
+          "enum": ["bottom_left", "bottom_right", "top_left", "top_right"]
+        },
+        "rect": {
+          "$ref": "common.schema.json#/$defs/rect"
+        },
+        "text": {
+          "type": "string"
+        },
+        "size": {
+          "$ref": "common.schema.json#/$defs/positive_number"
         }
       },
       "additionalProperties": false
@@ -373,8 +517,43 @@
                   "kind": {
                     "type": "string"
                   },
-                  "page_template": {
+                  "label": {
                     "type": "string"
+                  },
+                  "requires_title": {
+                    "type": "boolean"
+                  },
+                  "requires_byline": {
+                    "type": "boolean"
+                  },
+                  "toc": {
+                    "type": "boolean"
+                  },
+                  "aliases": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "page_template": {
+                    "type": "string",
+                    "description": "Page-template name selected for articles of this content type."
+                  },
+                  "template": {
+                    "type": "string",
+                    "description": "Alias for page_template on input."
+                  },
+                  "columns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Default body column count for articles of this content type."
+                  },
+                  "spans": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Article elements that span all columns for this content type."
                   }
                 },
                 "additionalProperties": true
@@ -384,11 +563,81 @@
         },
         "templates": {
           "type": "object",
-          "additionalProperties": true
+          "description": "Page-template definitions keyed by template name (or content-type kind); the reserved keys cover, masthead, toc and section-divider are issue furniture when their layout is a furniture layout.",
+          "additionalProperties": {
+            "$ref": "#/$defs/publication_page_template"
+          }
         },
         "toc": {
           "type": "object",
+          "description": "Table-of-contents options (depth, leaders, title, group ordering hints).",
+          "properties": {
+            "depth": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "leaders": {
+              "type": "boolean"
+            },
+            "title": {
+              "type": "string"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
           "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "publication_page_template": {
+      "type": "object",
+      "description": "A publication page-template definition. Unspecified fields inherit the built-in template for the layout.",
+      "properties": {
+        "layout": {
+          "enum": ["article", "cover", "masthead", "toc", "section-divider"]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column_rule": {
+          "type": "boolean"
+        },
+        "column_gap": {
+          "type": "string"
+        },
+        "drop_cap": {
+          "type": "boolean"
+        },
+        "affiliations": {
+          "type": "boolean"
+        },
+        "running_head": {
+          "type": "boolean"
+        },
+        "folios": {
+          "type": "boolean"
+        },
+        "leaders": {
+          "type": "boolean"
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": true
