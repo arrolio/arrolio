@@ -139,6 +139,13 @@
     "writing_mode": {
       "enum": ["lr_tb", "rl_tb", "tb_rl", "tb_lr"]
     },
+    "text_orientation": {
+      "enum": ["mixed", "upright", "sideways"]
+    },
+    "text_combine_upright": {
+      "type": "string",
+      "pattern": "^(all|digits( [1-4])?)$"
+    },
     "direction": {
       "enum": ["ltr", "rtl"]
     },
@@ -254,6 +261,13 @@
         "font": {
           "type": "string"
         },
+        "font_fallbacks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Fallback font family names tried per character when `font` has no glyph for it (the tail of a CSS `font-family` list)."
+        },
         "size": {
           "$ref": "#/$defs/length"
         },
@@ -287,6 +301,27 @@
         },
         "writing_mode": {
           "$ref": "#/$defs/writing_mode"
+        },
+        "text_orientation": {
+          "$ref": "#/$defs/text_orientation"
+        },
+        "text_combine_upright": {
+          "$ref": "#/$defs/text_combine_upright"
+        },
+        "text_autospace": {
+          "type": "boolean"
+        },
+        "font_kerning": {
+          "type": "boolean",
+          "description": "Horizontal pair kerning: apply the font's OpenType kern feature (GPOS PairPos or legacy kern table) to adjacent character pairs (CSS font-kerning: normal | auto -> true, none -> false)."
+        },
+        "hyphenate": {
+          "type": "boolean",
+          "description": "Dictionary hyphenation: allow line breaks inside words at hyphenator break points, inserting a hyphen at the line end (CSS hyphens: auto -> true, manual | none -> false)."
+        },
+        "hyphenation_lang": {
+          "type": "string",
+          "description": "Language tag selecting a registered hyphenation pattern set (e.g. en)."
         },
         "indent": {
           "oneOf": [

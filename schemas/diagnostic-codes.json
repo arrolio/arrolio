@@ -17,7 +17,8 @@
     "pps",
     "renderer",
     "frontend-fo",
-    "frontend-css"
+    "frontend-css",
+    "frontend-idml"
   ],
   "codes": {
     "ARO-CONTENT-001": {
@@ -60,6 +61,142 @@
       "docs": [
         "01-content-model.md",
         "13-audit-hanology-tc.md"
+      ]
+    },
+    "ARO-CONTENT-006": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Publication title is missing or empty.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-007": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Publication ISSN is malformed; expected NNNN-NNNX.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-008": {
+      "severity": "warning",
+      "stage": "content",
+      "summary": "Publication declares no languages.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-009": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Publication has no volumes.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-010": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Volume has no issues.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-011": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Issue is missing required metadata (pubid, date, or number).",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-012": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Issue has no sections.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-013": {
+      "severity": "warning",
+      "stage": "content",
+      "summary": "Publication section has no articles.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-014": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Article kind is not declared by the active content-type taxonomy.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-015": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Article is missing a field required by its content type.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-016": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Duplicate article id within an issue; EN/FR pairs sharing an id across languages are allowed.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-017": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Page range is empty or inverted.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-018": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Article page ranges overlap within an issue.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-019": {
+      "severity": "warning",
+      "stage": "content",
+      "summary": "Gap in article page ranges within an issue.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-020": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Article page range lies outside the issue page range.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-021": {
+      "severity": "warning",
+      "stage": "content",
+      "summary": "Article language is not declared by the publication.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
+      ]
+    },
+    "ARO-CONTENT-022": {
+      "severity": "error",
+      "stage": "content",
+      "summary": "Article id is empty.",
+      "docs": [
+        "14-magazine-academic-article-layouts.md"
       ]
     },
     "ARO-LAYOUTSPEC-001": {
@@ -206,12 +343,101 @@
         "04-rendering-model.md"
       ]
     },
+    "ARO-RENDERER-003": {
+      "severity": "warning",
+      "stage": "renderer",
+      "summary": "Image could not be embedded; the draw was skipped.",
+      "docs": [
+        "04-rendering-model.md"
+      ]
+    },
+    "ARO-RENDERER-004": {
+      "severity": "warning",
+      "stage": "renderer",
+      "summary": "Glyph-id-only text run has no text; the run was skipped.",
+      "docs": [
+        "04-rendering-model.md"
+      ]
+    },
+    "ARO-RENDERER-005": {
+      "severity": "warning",
+      "stage": "renderer",
+      "summary": "Per-glyph text run offsets are not applied by the PDF renderer.",
+      "docs": [
+        "04-rendering-model.md"
+      ]
+    },
+    "ARO-RENDERER-006": {
+      "severity": "warning",
+      "stage": "renderer",
+      "summary": "Annotation has no PDF representation; the annotation was skipped.",
+      "docs": [
+        "04-rendering-model.md"
+      ]
+    },
     "ARO-PSM-003": {
       "severity": "error",
       "stage": "psm",
       "summary": "Unsupported placed box kind during PSM emission.",
       "docs": [
         "03-paged-stream-model.md"
+      ]
+    },
+    "ARO-CONTENT-023": {
+      "severity": "warning",
+      "stage": "content",
+      "summary": "Annotation has no renderable text in its value or payload.",
+      "docs": [
+        "09-annotation-lanes-han.md"
+      ]
+    },
+    "ARO-PSM-004": {
+      "severity": "error",
+      "stage": "psm",
+      "summary": "Placed annotation anchor, page or rect cannot be resolved for text rendering.",
+      "docs": [
+        "03-paged-stream-model.md",
+        "09-annotation-lanes-han.md"
+      ]
+    },
+    "ARO-IDML-001": {
+      "severity": "warning",
+      "stage": "frontend-idml",
+      "summary": "IDML package is missing an expected part; the part was skipped.",
+      "docs": [
+        "06-indesign-model.md"
+      ]
+    },
+    "ARO-IDML-002": {
+      "severity": "warning",
+      "stage": "frontend-idml",
+      "summary": "Unsupported IDML element; the element was skipped.",
+      "docs": [
+        "06-indesign-model.md"
+      ]
+    },
+    "ARO-IDML-003": {
+      "severity": "warning",
+      "stage": "frontend-idml",
+      "summary": "Unsupported IDML attribute, property or style value; ignored.",
+      "docs": [
+        "06-indesign-model.md"
+      ]
+    },
+    "ARO-IDML-004": {
+      "severity": "warning",
+      "stage": "frontend-idml",
+      "summary": "IDML reference does not resolve to a package object.",
+      "docs": [
+        "06-indesign-model.md"
+      ]
+    },
+    "ARO-IDML-005": {
+      "severity": "warning",
+      "stage": "frontend-idml",
+      "summary": "IDML XML part could not be parsed; the part was skipped.",
+      "docs": [
+        "06-indesign-model.md"
       ]
     }
   }
