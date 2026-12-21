@@ -16,7 +16,7 @@ RSpec.describe 'Arrolio schema registries' do
     end
 
     it 'matches the code pattern and the stage prefix' do
-      prefixes = { 'frontend-fo' => 'FO', 'frontend-css' => 'CSS' }
+      prefixes = { 'frontend-fo' => 'FO', 'frontend-css' => 'CSS', 'frontend-idml' => 'IDML' }
       registry['codes'].each do |code, meta|
         expect(code).to match(Regexp.new(registry['code_pattern']))
         prefix = prefixes.fetch(meta['stage'], meta['stage'].upcase)
