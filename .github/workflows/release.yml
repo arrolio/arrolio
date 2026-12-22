@@ -247,18 +247,19 @@ jobs:
           ruby-version: "3.4"
 
       # Ruby 4.1 platform gems: rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
-      # whose cross-rubies map has no Ruby 4.1; 1.13.0.rc2 adds 4.1.0 and the
-      # rb-sys-dock rc2 image carries it. Install the rc gem (it sorts above
-      # 1.12.0, so rb-sys-dock activates it) and pin the matching dock tag.
-      - name: Install rake-compiler-dock 1.13.0.rc2 (Ruby 4.1 dock image)
-        run: gem install rake-compiler-dock -v 1.13.0.rc2 --no-document
-
+      # whose cross-rubies map and image have no Ruby 4.1. The 1.13.0.rc2
+      # dock image carries 4.1.0. Pass its ruby set via RUBY_CC_VERSION, which
+      # rb-sys-dock reads directly when --ruby-versions is omitted (the
+      # --ruby-versions resolver would read the pinned 1.12.0 map and reject
+      # 4.1), and select the image with tag. Drop this when a stable rb_sys
+      # ships a 4.1-capable dock.
       - uses: oxidize-rb/actions/cross-gem@v1.5.0
         id: cross-gem
+        env:
+          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
         with:
           platform: ${{ matrix.ruby-platform }}
           tag: "1.13.0.rc2"
-          ruby-versions: "3.2,3.3,3.4,4.0,4.1"
           # Build static libleptris for this container's target and export
           # LEPTRIS_LIB_PATH into the rake build's environment.
           pre-script: 'export LEPTRIS_LIB_PATH="$(bash .github/scripts/build-libleptris-static.sh)"'
