@@ -5,7 +5,7 @@ source 'https://rubygems.org'
 # The rb-sys-dock cross-compilation container only needs the extension build
 # dependencies; runtime dependencies (parsanol, nokogiri, fontist, ...) are
 # declared by the gemspec and resolve at install time.
-if ENV['RB_SYS_DOCK_TMPDIR'].to_s.empty?
+if ENV['RUBY_CC_VERSION'].to_s.empty?
   gemspec
 else
   gem 'rb_sys', '~> 0.9.39'
