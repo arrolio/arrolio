@@ -435,6 +435,9 @@ jobs:
     needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm]
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -463,13 +466,17 @@ jobs:
       - name: List built gems
         run: ls -la pkg/
 
+      # Trusted publishing: exchanges the GitHub OIDC token for short-lived
+      # RubyGems credentials (repository arrolio/arrolio-ruby, workflow
+      # release.yml). No long-lived API key secret is used.
+      - name: Configure RubyGems credentials
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+
       - name: Push Gem
         working-directory: pkg/
-        env:
-          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
         run: |
           set +e  # Disable exit on error so we can capture and show errors
-          echo "Using RUBYGEMS_API_KEY..."
+          echo "Using trusted-publishing credentials..."
           echo "Listing gems to push..."
           ls -l
           final_exit=0
