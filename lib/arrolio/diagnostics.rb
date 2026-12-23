@@ -5,9 +5,10 @@ require 'json'
 module Arrolio
   # Reads the shared diagnostic code registry (schemas/diagnostic-codes.json).
   #
-  # Ractor safety: the code registry is GLOBAL READ-ONLY content — loaded
-  # once when this file loads on the main Ractor, deep-frozen, and shared
-  # with every Ractor through Arrolio::Global. No per-Ractor copies exist.
+  # Ractor safety: the code registry is GLOBAL READ-ONLY content declared as
+  # a deep-frozen, shareable constant when this file loads. Every Ractor
+  # reads the same constant; there is no load-time mutation of a global
+  # registry and no per-Ractor copy.
   module Diagnostics
     # Frozen: a non-main Ractor may only read constants holding shareable
     # values.
@@ -15,12 +16,12 @@ module Arrolio
 
     class UnknownCode < Arrolio::Error; end
 
-    Global.register(:diagnostic_codes, JSON.parse(File.read(REGISTRY_PATH)))
+    REGISTRY = Ractor.make_shareable(JSON.parse(File.read(REGISTRY_PATH)))
 
     module_function
 
     def registry
-      Global[:diagnostic_codes]
+      REGISTRY
     end
 
     def codes
@@ -35,9 +36,10 @@ module Arrolio
       codes.fetch(code) { raise UnknownCode, "unknown diagnostic code: #{code}" }
     end
 
-    # Reloads the global registry from disk — used by specs.
+    # Kept for API compatibility: the registry is a frozen declaration, so
+    # there is no memoized copy to drop.
     def reset_registry!
-      Global.register(:diagnostic_codes, JSON.parse(File.read(REGISTRY_PATH)))
+      REGISTRY
     end
   end
 end

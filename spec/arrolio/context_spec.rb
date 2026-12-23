@@ -3,8 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe Arrolio::Context do
-  before { described_class.warm! }
-
   describe '.current' do
     it 'returns the same Context within one Ractor' do
       expect(described_class.current).to equal(described_class.current)
@@ -65,19 +63,16 @@ RSpec.describe Arrolio::Context do
   end
 
   describe '.warm!' do
-    it 'resolves the gem autoload tree on the current Ractor' do
-      described_class.warm!
-
+    it 'leaves the autoload tree resolved by require and is idempotent' do
       pending_autoloads = Arrolio.constants(false).select { |name| Arrolio.autoload?(name) }
       expect(pending_autoloads).to be_empty
       expect(Arrolio::FontMetrics.autoload?(:AfmMetrics)).to be_nil
       expect(Arrolio::Native.autoload?(:Flavor)).to be_nil
+      expect(described_class.warm!).to equal(described_class)
     end
   end
 
   describe 'Ractor usage' do
-    before { described_class.warm! }
-
     it 'measures text inside a Ractor' do
       width = ractor_value(Ractor.new do
         Arrolio::GlyphMeasurer.new(font_name: 'Helvetica').width_of_string('Hello', font_size: 12)

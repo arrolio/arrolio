@@ -9,21 +9,28 @@ module Arrolio
     # Rust crate embeds). The grammar is the syntax authority; this class
     # decodes the frozen parse tree into the ModelLanguage AST.
     class Parser
-      ARTIFACT_PATH = File.expand_path('../../../data/arrolio/arrolio-model.json', __dir__)
+      ARTIFACT_PATH = File.expand_path('../../../data/arrolio/arrolio-model.json', __dir__).freeze
+      ARTIFACT_KEY = :model_language_artifact
       VALUE_CAPTURES = %i[str num bool null word list map call form].freeze
 
       class << self
-        def artifact
-          @artifact ||= Parsanol::PARG::Artifact.from_json(File.read(ARTIFACT_PATH))
+        # The parsed PARG artifact for +context+ (default: the current
+        # Ractor's Context). The parse is cached per Context — CONTEXT
+        # information, never shared.
+        def artifact(context: Context.current)
+          context.artifacts.fetch(ARTIFACT_KEY) do
+            Parsanol::PARG::Artifact.from_json(File.read(ARTIFACT_PATH))
+          end
         end
       end
 
-      def initialize(source)
+      def initialize(source, context: Context.current)
         @source = source
+        @context = context
       end
 
       def parse
-        shape = self.class.artifact.parse('main', @source)
+        shape = self.class.artifact(context: @context).parse('main', @source)
         decode_document(shape)
       rescue Parsanol::ParseFailed => e
         raise parse_failure(e)

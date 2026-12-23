@@ -8,6 +8,8 @@ module Arrolio
       attr_reader :document, :font_path, :base_font_name
 
       def initialize(document, font_path, base_font_name: nil)
+        Context.require_main_ractor!('Font embedding in Font::Embedder',
+                                     reason: 'it uses Fontisan, which cannot run in a non-main Ractor')
         @document = document
         @font_path = font_path
         @base_font_name = base_font_name || File.basename(font_path, '.*')

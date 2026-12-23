@@ -23,8 +23,8 @@ module Arrolio
 
     module_function
 
-    def parse_document(text)
-      Parser.new(text).parse
+    def parse_document(text, context: Context.current)
+      Parser.new(text, context: context).parse
     end
 
     def print_document(document)

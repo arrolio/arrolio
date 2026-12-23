@@ -102,6 +102,7 @@ module Arrolio
     end
 
     def convert(xml)
+      Context.require_main_ractor!('XML parsing in GenericAdapter#convert')
       xml = xml.read if xml.is_a?(IO) || xml.is_a?(StringIO)
       xml = xml.to_s.dup.force_encoding('UTF-8').scrub
       rexml = xml.is_a?(REXML::Document) ? xml : REXML::Document.new(xml)

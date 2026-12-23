@@ -77,9 +77,11 @@ module Arrolio
 
       module_function
 
-      # Parses PSM source text into a typed LayoutDocument.
-      def parse(text)
-        document = ModelLanguage.parse_document(text)
+      # Parses PSM source text into a typed LayoutDocument. +context:+ pins
+      # the Context whose artifact cache parses the grammar (default: the
+      # current Ractor's Context).
+      def parse(text, context: Context.current)
+        document = ModelLanguage.parse_document(text, context: context)
         unless document.dialect == 'psm'
           raise LanguageError, "expected `psm` dialect, got `#{document.dialect}`"
         end

@@ -28,9 +28,11 @@ module Arrolio
 
       module_function
 
-      # Parses PPS source text into a typed PagePresentation.
-      def parse(text)
-        document = ModelLanguage.parse_document(text)
+      # Parses PPS source text into a typed PagePresentation. +context:+
+      # pins the Context whose artifact cache parses the grammar (default:
+      # the current Ractor's Context).
+      def parse(text, context: Context.current)
+        document = ModelLanguage.parse_document(text, context: context)
         unless document.dialect == 'pps'
           raise LanguageError, "expected `pps` dialect, got `#{document.dialect}`"
         end

@@ -9,12 +9,12 @@ module Arrolio
   # resolve font family names referenced by layout styles to actual
   # TTF files on disk.
   class FontScanner
-    FONT_DIRECTORIES = [
+    FONT_DIRECTORIES = Ractor.make_shareable([
       File.expand_path('~/.fontist/fonts'),
       '/Library/Fonts',
       '/System/Library/Fonts',
       File.expand_path('~/Library/Fonts')
-    ].freeze
+    ])
 
     attr_reader :index
 
@@ -29,6 +29,8 @@ module Arrolio
     end
 
     def build_index
+      Context.require_main_ractor!('Font scanning in FontScanner',
+                                   reason: 'it uses Fontisan, which cannot run in a non-main Ractor')
       @index = {}
       @directories.each do |dir|
         scan_directory(dir)

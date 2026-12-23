@@ -99,6 +99,8 @@ module Arrolio
         return nil unless @use_fontist
         return nil unless fontist_available?
 
+        Context.require_main_ractor!('Font resolution via Fontist in Font::Resolver',
+                                     reason: 'it uses Fontist, which cannot run in a non-main Ractor')
         fontist_manifest = ::Fontist.manifest
         fontist_manifest.install(family) unless fontist_manifest.any? { |e| e.name == family }
         ::Fontist::Font.find(family).paths.first

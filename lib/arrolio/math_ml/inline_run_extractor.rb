@@ -32,7 +32,7 @@ module Arrolio
       #   elements of that type (Array)
       # - kind: :text | :identifier | :transparent | :subscript_container
       #         | :superscript_container | :fraction | :ignored
-      ELEMENT_HANDLERS = {
+      ELEMENT_HANDLERS = Ractor.make_shareable({
         'Mml::V3::Mi' => [:value, :mi_value, :identifier],
         'Mml::V3::Mn' => [:value, :mn_value, :text],
         'Mml::V3::Mo' => [:value, :mo_value, :text],
@@ -53,7 +53,7 @@ module Arrolio
         'Mml::V3::Merror' => [nil, :merror_value, :transparent],
         'Mml::V3::Semantics' => [nil, :semantics_value, :transparent],
         'Mml::V3::Math' => [nil, nil, :transparent_all]
-      }.freeze
+      })
 
       attr_reader :base_style
 
@@ -76,6 +76,8 @@ module Arrolio
       end
 
       def extract(math_node)
+        Context.require_main_ractor!('MathML extraction in MathML::InlineRunExtractor',
+                                     reason: 'it uses Mml, which cannot run in a non-main Ractor')
         runs = []
         walk(math_node, runs, baseline: default_baseline, scale: 1.0,
                               style_id: base_style)
@@ -85,6 +87,8 @@ module Arrolio
       # Parse +xml_string+ as MathML and extract the runs. Returns
       # an empty Array if parsing fails.
       def self.extract_from_xml(xml_string, base_style: :math)
+        Context.require_main_ractor!('MathML extraction in MathML::InlineRunExtractor',
+                                     reason: 'it uses Mml, which cannot run in a non-main Ractor')
         return [] if xml_string.nil? || xml_string.to_s.empty?
 
         parsed = ::Mml.parse(xml_string.to_s, version: 3)
