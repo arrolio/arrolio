@@ -226,7 +226,7 @@ jobs:
           supported-ruby-platforms: |
             exclude: [x64-mingw32]
           stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0, 4.1]
+            only: [3.2, 3.3, 3.4, 4.0]
 
   build:
     name: Build native gems
@@ -246,20 +246,17 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Ruby 4.1 platform gems: rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
-      # whose resolver map has no Ruby 4.1. The rc2 dock image is published in
-      # the rbsys/* repositories as `docker-rake-compiler-dock-1.13` and
-      # carries Ruby 4.1.0. Pass its Ruby set via RUBY_CC_VERSION, which
-      # rb-sys-dock reads directly when --ruby-versions is omitted (the
-      # resolver would read the pinned 1.12.0 map and reject 4.1), and select
-      # the image with tag. Drop this when a stable rb_sys ships a 4.1 dock.
+      # Ruby 4.1 platform gems are blocked: the rake-compiler-dock 1.13.0.rc2
+      # dock image (rbsys/*:docker-rake-compiler-dock-1.13) was built from
+      # Ruby 4.1.0-preview1 (RUBY_ABI_VERSION 7), while the current Ruby 4.1
+      # (preview2, the version ruby/setup-ruby installs) is ABI 8, so those
+      # binaries fail to load ("incompatible ABI version of binary"). Add 4.1
+      # here once an image built from 4.1.0 final/preview2 is published.
       - uses: oxidize-rb/actions/cross-gem@v1.5.0
         id: cross-gem
-        env:
-          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
         with:
           platform: ${{ matrix.ruby-platform }}
-          tag: "docker-rake-compiler-dock-1.13"
+          ruby-versions: "3.2,3.3,3.4,4.0"
           # Build static libleptris for this container's target and export
           # LEPTRIS_LIB_PATH into the rake build's environment.
           pre-script: 'export LEPTRIS_LIB_PATH="$(bash .github/scripts/build-libleptris-static.sh)"'
@@ -433,55 +430,9 @@ jobs:
           gem install pkg/arrolio-*.gem --verbose --ignore-dependencies
           ruby .github/scripts/test_installed_gem.rb
 
-  # Smoke test the precompiled Ruby 4.1 binaries (the build matrix emits
-  # lib/arrolio/4.1); runtime deps resolve at install time on 4.1.
-  smoke-linux-ruby41:
-    name: Smoke test Linux x86_64 (Ruby 4.1)
-    needs: build
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "4.1"
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: cross-gem-x86_64-linux
-          path: pkg/
-
-      - name: Install and test gem
-        run: |
-          ruby -v
-          gem install pkg/arrolio-*.gem --verbose
-          ruby .github/scripts/test_installed_gem.rb
-
-  smoke-macos-arm-ruby41:
-    name: Smoke test macOS ARM64 (Ruby 4.1)
-    needs: build
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "4.1"
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: cross-gem-arm64-darwin
-          path: pkg/
-
-      - name: Install and test gem
-        run: |
-          ruby -v
-          gem install pkg/arrolio-*.gem --verbose
-          ruby .github/scripts/test_installed_gem.rb
-
   release:
     name: Release
-    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm, smoke-linux-ruby41, smoke-macos-arm-ruby41]
+    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm]
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
     steps:
