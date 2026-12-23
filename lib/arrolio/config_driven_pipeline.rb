@@ -8,34 +8,41 @@ module Arrolio
 
     def self.render(xml, io:, flavor_dir:, input_path: nil,
                     extra_image_dirs: [], logo_path: nil, metadata: {},
-                    strict: false)
+                    strict: false, context: nil)
       new(
         flavor_dir: flavor_dir,
         input_path: input_path,
         extra_image_dirs: extra_image_dirs,
         logo_path: logo_path,
-        strict: strict
+        strict: strict,
+        context: context
       ).render(xml, io: io, metadata: metadata)
     end
 
     # Runs the layout pass and returns the typed Paged Stream Model.
     def self.layout_psm(xml, flavor_dir:, input_path: nil,
-                        extra_image_dirs: [], metadata: {}, strict: false)
+                        extra_image_dirs: [], metadata: {}, strict: false,
+                        context: nil)
       new(
         flavor_dir: flavor_dir,
         input_path: input_path,
         extra_image_dirs: extra_image_dirs,
-        strict: strict
+        strict: strict,
+        context: context
       ).layout_psm(xml, metadata: metadata)
     end
 
+    # +context:+ pins an explicit Arrolio::Context; by default the pipeline
+    # runs on the current Ractor's Context (Ractor safety: font registries
+    # and caches are CONTEXT information, never shared across Ractors).
     def initialize(flavor_dir:, input_path: nil, extra_image_dirs: [],
-                   logo_path: nil, strict: false)
+                   logo_path: nil, strict: false, context: nil)
       @flavor_dir = File.expand_path(flavor_dir)
       @input_path = input_path
       @extra_image_dirs = Array(extra_image_dirs)
       @logo_path = logo_path
       @strict = strict
+      @context = context || Context.current
       @manifest = load_manifest
       @layout_spec = load_layout_spec
       @adapter_rules = load_yaml('adapter_rules.yml')
@@ -96,7 +103,7 @@ module Arrolio
     def load_manifest
       Flavor::Manifest.load(@flavor_dir)
     rescue FlavorError => e
-      Arrolio::Logger.debug "no manifest loaded for #{@flavor_dir}: #{e.message}"
+      @context.logger.debug "no manifest loaded for #{@flavor_dir}: #{e.message}"
       nil
     end
 
@@ -119,7 +126,7 @@ module Arrolio
     end
 
     def register_fonts
-      FontMetrics::Registry.register_ttf_all(@layout_spec.font_paths, strict: @strict)
+      @context.metrics.register_ttf_all(@layout_spec.font_paths, strict: @strict)
       resolve_fonts_via_fontist
     end
 
@@ -139,10 +146,10 @@ module Arrolio
       scanner = ::Arrolio::FontScanner.new
       referenced = collect_referenced_font_names
       referenced.each do |name|
-        next if FontMetrics::Registry.ttf_paths.key?(name)
+        next if @context.metrics.ttf_paths.key?(name)
 
         path = scanner.resolve(name)
-        FontMetrics::Registry.register_ttf(name, path) if path
+        @context.metrics.register_ttf(name, path) if path
       end
     end
 

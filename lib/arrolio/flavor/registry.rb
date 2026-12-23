@@ -7,6 +7,12 @@ module Arrolio
     # multiple flavors to coexist without
     # the core engine knowing about any of them.
     #
+    # Ractor safety: the registry is GLOBAL READ-ONLY content. Every
+    # registration rebinds +@flavors+ to a new frozen Hash, so what Ractors
+    # read is frozen and shareable; registration stays a load-time,
+    # main-Ractor operation (Ruby rejects class-instance-variable writes
+    # from non-main Ractors).
+    #
     # A flavor's pipeline class must respond to:
     #   .render(xml, io:, **opts) — render XML to PDF bytes
     #
@@ -14,7 +20,7 @@ module Arrolio
     #   Arrolio::Flavor::Registry.register(:my_flavor, Arrolio::MyFlavorPipeline)
     #   Arrolio::Flavor::Registry.for(:my_flavor).render(xml, io: io)
     class Registry
-      @flavors = {}
+      @flavors = {}.freeze
 
       class << self
         attr_reader :flavors
@@ -22,7 +28,8 @@ module Arrolio
         # Register a flavor by name. +pipeline_class+ must respond
         # to +.render(xml, io:, **opts)+.
         def register(name, pipeline_class)
-          @flavors[name.to_sym] = pipeline_class
+          @flavors = @flavors.merge(name.to_sym => pipeline_class).freeze
+          pipeline_class
         end
 
         # Look up a registered flavor. Returns the pipeline class
@@ -46,7 +53,7 @@ module Arrolio
 
         # Clear all registrations — used in specs.
         def reset!
-          @flavors.clear
+          @flavors = {}.freeze
         end
       end
     end

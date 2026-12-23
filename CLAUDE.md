@@ -53,6 +53,15 @@ PDF bytes (via Pdfrb)
 
 Each layer is independently testable. Keep layer boundaries airtight: Content knows nothing about pages or PDF; Engine knows nothing about PDF bytes; Renderer knows nothing about layout algorithms.
 
+## Ractor safety — the Context architecture (non-negotiable)
+
+**A Context architecture is the solution for Ractor safety.**
+
+- `Arrolio::Context` (`lib/arrolio/context.rb`) is the single owner of mutable state: logger settings, the font-metrics registry, the parsed diagnostics registry. Each Ractor owns its own Context (`Context.current`, stored in Ractor-local storage); `Context.use`/`isolated` scope one explicitly.
+- **GLOBAL READ-ONLY content can be shared** across Ractors — frozen constants, immutable value objects (`Native::Flavor`/`Metadata`/`Pipeline` are deep-frozen), and the frozen shareable `Flavor::Registry` snapshot. Sharing is safe by construction, never by assumption; a non-main Ractor can only read constants holding shareable values (freeze every constant it touches).
+- **CONTEXT information is NOT shared** unless explicitly useful and proven safe — caches, logger config, parsed data and per-render state stay on the Context that owns them. Never pass a Context across a Ractor boundary.
+- **Load the gem on the MAIN Ractor before spawning Ractors** (`Arrolio::Context.warm!`): Ruby forbids defining constants owned by another Ractor, so autoloads and the native extension must resolve on main. The native extension's availability is a frozen constant (`Arrolio::Native::NATIVE_STATE`) and its functions are stateless, so any Ractor may call them.
+
 ## Project state (as of 2026-09-01)
 
 The generic config-driven pipeline renders the OIML r060/1 fixture to a 28-page A4 PDF matching the mn2pdf v2.55 reference at **68.92% text parity, 28/28 pages** (`bundle exec rake parity:check`). 452 specs, 0 rubocop offenses, 214 files.
@@ -120,6 +129,7 @@ The OIML reference PDF for r060/1 is at `~/src/mn/mn-samples-oiml/_site/document
 - **No hand-rolled `to_h`/`from_h`/`to_json`/`serialize` on model classes.** (Style::Definition#to_h is allowed: Definition is a value object whose Hash form is internal config shape, not a persisted wire contract.)
 - **Validation in constructors.** Bad input raises typed errors from `Arroolio::Error` (`ContentError`, `LayoutSpecError`, `LayoutError`, `RenderError`) carrying structured metadata, not generic `RuntimeError`.
 - **No flavor artifacts in the gem.** No OIML/ISO/IEC/BSI Ruby, YAML, or XSL under `lib/` or `data/`. Flavors live in `flavors/` (excluded from the gemspec).
+- **No class-level/module-level mutable state.** Mutable state belongs on an `Arrolio::Context` (per-Ractor); module-level APIs are facades over `Context.current`. Global constants must be frozen/shareable.
 
 ## Design principles for new code
 
