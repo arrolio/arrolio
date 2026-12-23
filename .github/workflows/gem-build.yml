@@ -221,6 +221,52 @@ jobs:
           gem install pkg/arrolio-*.gem --verbose --ignore-dependencies
           ruby .github/scripts/test_installed_gem.rb
 
+  # Smoke test the precompiled Ruby 4.1 binaries (the build matrix emits
+  # lib/arrolio/4.1); runtime deps resolve at install time on 4.1.
+  smoke-linux-ruby41:
+    name: Smoke test Linux x86_64 (Ruby 4.1)
+    needs: native
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x86_64-linux
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          ruby -v
+          gem install pkg/arrolio-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  smoke-macos-arm-ruby41:
+    name: Smoke test macOS ARM64 (Ruby 4.1)
+    needs: native
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-arm64-darwin
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          ruby -v
+          gem install pkg/arrolio-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
   source:
     name: Build source gem
     runs-on: ubuntu-22.04
