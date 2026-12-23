@@ -3,12 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Arrolio::Global do
-  after do
-    described_class.reset!
-    # Diagnostics owns the :diagnostic_codes global entry; re-register it so
-    # later specs still see the built-in registry.
-    Arrolio::Diagnostics.reset_registry!
-  end
+  after { described_class.reset! }
 
   describe '.register and []' do
     it 'registers deep-frozen shareable content' do

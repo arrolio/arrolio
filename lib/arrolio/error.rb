@@ -81,4 +81,9 @@ module Arrolio
       super(message)
     end
   end
+
+  # Raised when a public entry point needs a main-Ractor-only dependency
+  # (e.g. REXML, whose class-variable state is unreachable inside a
+  # non-main Ractor) and is called from a Ractor.
+  class RactorContractError < Error; end
 end

@@ -14,18 +14,21 @@ module Arrolio
     LEVELS = { debug: 0, info: 1, warn: 2, error: 3 }.freeze
     DEFAULT_LEVEL = :warn
 
-    # Picked up once on the Ractor that loads this file (the main Ractor);
-    # ENV is not readable from non-main Ractors.
-    ENV_LEVEL = begin
+    # The env var is read lazily, and only on the main Ractor: ENV is not
+    # readable from non-main Ractors.
+    def self.default_level
+      return DEFAULT_LEVEL unless Context.main_ractor?
+
       env_level = ENV['ARROOLIO_LOG_LEVEL'].to_s.strip
-      env_level.empty? ? nil : env_level.to_sym
+      env_level.empty? ? DEFAULT_LEVEL : env_level.to_sym
     end
 
     attr_reader :level
     attr_accessor :target
 
-    def initialize(level: ENV_LEVEL || DEFAULT_LEVEL, target: $stderr)
-      @level = LEVELS.fetch(level.to_sym) { LEVELS.fetch(DEFAULT_LEVEL) }
+    def initialize(level: nil, target: $stderr)
+      resolved = level || self.class.default_level
+      @level = LEVELS.fetch(resolved.to_sym) { LEVELS.fetch(DEFAULT_LEVEL) }
       @target = target
     end
 

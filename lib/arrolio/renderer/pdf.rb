@@ -26,6 +26,8 @@ module Arrolio
       attr_reader :document, :fonts
 
       def initialize
+        Context.require_main_ractor!('PDF rendering in Renderer::Pdf',
+                                     reason: 'it uses Pdfrb, which cannot run in a non-main Ractor')
         @document = Pdfrb::Document.new
         @fonts = FontRegistry.new(@document)
         @images = {}

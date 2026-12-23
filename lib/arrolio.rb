@@ -19,6 +19,7 @@ module Arrolio
   autoload :LayoutSpecError, 'arrolio/error'
   autoload :LanguageError, 'arrolio/error'
   autoload :FlavorError, 'arrolio/error'
+  autoload :RactorContractError, 'arrolio/error'
   autoload :Diagnostics, 'arrolio/diagnostics'
   autoload :Logger, 'arrolio/logger'
   autoload :Color, 'arrolio/color'
@@ -58,3 +59,8 @@ module Arrolio
   autoload :MathML, 'arrolio/math_ml'
   autoload :Native, 'arrolio/native'
 end
+
+# Resolve the autoload tree and native extension on the Ractor that requires
+# the gem (normally main), so Ractors can use the public API with no setup
+# step. Autoloading constants inside a non-main Ractor is not supported.
+Arrolio::Context.warm! if Arrolio::Context.main_ractor?

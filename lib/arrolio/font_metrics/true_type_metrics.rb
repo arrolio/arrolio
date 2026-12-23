@@ -36,6 +36,8 @@ module Arrolio
       end
 
       def self.from_file(font_name, path)
+        Context.require_main_ractor!('TrueType metrics in FontMetrics::TrueTypeMetrics',
+                                     reason: 'it uses Fontisan, which cannot run in a non-main Ractor')
         font = Fontisan::FontLoader.load(path)
         new(font_name, font)
       end

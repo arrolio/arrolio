@@ -12,7 +12,7 @@ module Arrolio
 
     # Named colors from the SVG/CSS specification subset commonly
     # used in XSL-FO documents.
-    NAMED_COLORS = {
+    NAMED_COLORS = Ractor.make_shareable({
       'black' => [0, 0, 0],
       'white' => [255, 255, 255],
       'red' => [255, 0, 0],
@@ -29,7 +29,7 @@ module Arrolio
       'olive' => [128, 128, 0],
       'navy' => [0, 0, 128],
       'teal' => [0, 128, 128]
-    }.freeze
+    })
 
     def initialize(red:, green:, blue:, alpha: 1.0)
       @red = clamp01(red.to_f)

@@ -5,7 +5,7 @@ module Arrolio
     # Extracted conversion seam (TODO 56): one module per concern,
     # included into the adapter. The class keeps dispatch and glue.
     module InlineRunCollection
-    UNICODE_SPACES = Regexp.new("[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\uFEFF]")
+    UNICODE_SPACES = Regexp.new("[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\uFEFF]").freeze
     def collect_inline_runs(elem, default_style: :inline, exclude: nil,
                             footnote_markers: false)
       runs = []
