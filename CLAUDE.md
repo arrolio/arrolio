@@ -57,9 +57,10 @@ Each layer is independently testable. Keep layer boundaries airtight: Content kn
 
 **A Context architecture is the solution for Ractor safety.**
 
-- `Arrolio::Context` (`lib/arrolio/context.rb`) is the single owner of mutable state: logger settings, the font-metrics registry, the parsed diagnostics registry. Each Ractor owns its own Context (`Context.current`, stored in Ractor-local storage); `Context.use`/`isolated` scope one explicitly.
-- **GLOBAL READ-ONLY content can be shared** across Ractors — frozen constants, immutable value objects (`Native::Flavor`/`Metadata`/`Pipeline` are deep-frozen), and the frozen shareable `Flavor::Registry` snapshot. Sharing is safe by construction, never by assumption; a non-main Ractor can only read constants holding shareable values (freeze every constant it touches).
-- **CONTEXT information is NOT shared** unless explicitly useful and proven safe — caches, logger config, parsed data and per-render state stay on the Context that owns them. Never pass a Context across a Ractor boundary.
+- `Arrolio::Context` (`lib/arrolio/context.rb`) is the single owner of mutable state: logger settings and the font-metrics registry. Each Ractor owns its own Context (`Context.current`, stored in Ractor-local storage); `Context.use`/`isolated` scope one explicitly.
+- `Arrolio::Global` (`lib/arrolio/global.rb`) is the explicit home of GLOBAL READ-ONLY content: entries are deep-frozen (`Ractor.make_shareable`) and the registry rebinds to a new frozen snapshot on registration, so every Ractor reads the same shareable data. Registration is load-time/main-Ractor only. The diagnostic code registry lives here.
+- **GLOBAL READ-ONLY content can be shared** across Ractors — `Global` entries, frozen constants, immutable value objects (`Native::Flavor`/`Metadata`/`Pipeline` are deep-frozen), and the frozen shareable `Flavor::Registry` snapshot. Sharing is safe by construction, never by assumption; a non-main Ractor can only read constants holding shareable values (freeze every constant it touches).
+- **CONTEXT information is NOT shared** unless explicitly useful and proven safe — caches, logger config and per-render state stay on the Context that owns them. Never pass a Context across a Ractor boundary.
 - **Load the gem on the MAIN Ractor before spawning Ractors** (`Arrolio::Context.warm!`): Ruby forbids defining constants owned by another Ractor, so autoloads and the native extension must resolve on main. The native extension's availability is a frozen constant (`Arrolio::Native::NATIVE_STATE`) and its functions are stateless, so any Ractor may call them.
 
 ## Project state (as of 2026-09-01)

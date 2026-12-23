@@ -2,16 +2,9 @@
 
 require 'spec_helper'
 
-# Ruby 4.0 replaced Ractor#take with Ractor#value.
-def ractor_value(ractor)
-  if Ractor.method_defined?(:value)
-    ractor.value
-  else
-    ractor.take
-  end
-end
-
 RSpec.describe Arrolio::Context do
+  before { described_class.warm! }
+
   describe '.current' do
     it 'returns the same Context within one Ractor' do
       expect(described_class.current).to equal(described_class.current)
@@ -41,7 +34,7 @@ RSpec.describe Arrolio::Context do
       end
     end
 
-    it 'loads diagnostics per Ractor' do
+    it 'shares the global diagnostic registry with Ractors' do
       known = ractor_value(Ractor.new { Arrolio::Diagnostics.known?('ARO-ENGINE-003') })
       expect(known).to be(true)
     end

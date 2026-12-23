@@ -6,12 +6,12 @@ module Arrolio
   # Ractor safety model (the Context architecture):
   #
   #   * GLOBAL READ-ONLY content can be shared: frozen constants, immutable
-  #     value objects, and frozen+shareable registries (Flavor::Registry,
-  #     Ractor.make_shareable'd data). Sharing is safe by construction —
-  #     never because something merely looks immutable.
+  #     value objects, Arrolio::Global entries, and frozen+shareable
+  #     registries (Flavor::Registry, the diagnostic codes). Sharing is safe
+  #     by construction — never because something merely looks immutable.
   #   * CONTEXT information is NOT shared: logger settings, font metrics
-  #     caches, parsed diagnostics, and every other piece of mutable working
-  #     state live on a Context owned by exactly one Ractor.
+  #     caches, and every other piece of mutable working state live on a
+  #     Context owned by exactly one Ractor.
   #   * A Context is never passed across a Ractor boundary. Each Ractor uses
   #     its own (Context.current) or an explicitly constructed one.
   #
@@ -62,12 +62,11 @@ module Arrolio
       end
     end
 
-    attr_reader :logger, :metrics, :diagnostics
+    attr_reader :logger, :metrics
 
-    def initialize(logger: nil, metrics: nil, diagnostics: nil)
+    def initialize(logger: nil, metrics: nil)
       @logger = logger || Arrolio::Logger.new
       @metrics = metrics || Arrolio::FontMetrics::Registry.new
-      @diagnostics = diagnostics || Arrolio::Diagnostics::Registry.new
     end
   end
 end
