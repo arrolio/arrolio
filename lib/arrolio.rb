@@ -11,6 +11,7 @@ require 'mml'
 module Arrolio
   autoload :VERSION, 'arrolio/version'
   autoload :Context, 'arrolio/context'
+  autoload :Global, 'arrolio/global'
   autoload :Error, 'arrolio/error'
   autoload :LayoutError, 'arrolio/error'
   autoload :RenderError, 'arrolio/error'

@@ -5,9 +5,9 @@ require 'json'
 module Arrolio
   # Reads the shared diagnostic code registry (schemas/diagnostic-codes.json).
   #
-  # Ractor safety: the parsed registry is CONTEXT information — each Ractor's
-  # Context owns a deep-frozen copy, so no Ractor ever mutates shared state.
-  # The class-level API is a facade over Context.current.
+  # Ractor safety: the code registry is GLOBAL READ-ONLY content — loaded
+  # once when this file loads on the main Ractor, deep-frozen, and shared
+  # with every Ractor through Arrolio::Global. No per-Ractor copies exist.
   module Diagnostics
     # Frozen: a non-main Ractor may only read constants holding shareable
     # values.
@@ -15,64 +15,29 @@ module Arrolio
 
     class UnknownCode < Arrolio::Error; end
 
-    # Per-Context registry: lazily loaded, deep-frozen, never shared.
-    class Registry
-      attr_reader :path
-
-      def initialize(path: REGISTRY_PATH)
-        @path = path
-        @registry = nil
-      end
-
-      def registry
-        @registry ||= load
-      end
-
-      def codes
-        registry['codes']
-      end
-
-      def known?(code)
-        codes.key?(code)
-      end
-
-      def fetch(code)
-        codes.fetch(code) { raise UnknownCode, "unknown diagnostic code: #{code}" }
-      end
-
-      # Drops the memoized copy — used by specs.
-      def reset!
-        @registry = nil
-      end
-
-      private
-
-      def load
-        Ractor.make_shareable(JSON.parse(File.read(@path)))
-      end
-    end
+    Global.register(:diagnostic_codes, JSON.parse(File.read(REGISTRY_PATH)))
 
     module_function
 
     def registry
-      Context.current.diagnostics.registry
+      Global[:diagnostic_codes]
     end
 
     def codes
-      Context.current.diagnostics.codes
+      registry['codes']
     end
 
     def known?(code)
-      Context.current.diagnostics.known?(code)
+      codes.key?(code)
     end
 
     def fetch(code)
-      Context.current.diagnostics.fetch(code)
+      codes.fetch(code) { raise UnknownCode, "unknown diagnostic code: #{code}" }
     end
 
-    # Drops the current Ractor's memoized registry — used by specs.
+    # Reloads the global registry from disk — used by specs.
     def reset_registry!
-      Context.current.diagnostics.reset!
+      Global.register(:diagnostic_codes, JSON.parse(File.read(REGISTRY_PATH)))
     end
   end
 end
