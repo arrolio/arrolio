@@ -5,50 +5,89 @@ module Arrolio
   # level-filtered, silencable output. Default level +:warn+ keeps
   # production rendering quiet; set +Arrolio::Logger.level = :debug+
   # or +ARROOLIO_LOG_LEVEL=debug+ to restore tracing during development.
+  #
+  # Ractor safety: log level and target are CONTEXT information — each
+  # Ractor's Context owns its own Logger instance, and the class-level API
+  # is a facade over Context.current. Nothing here touches class-level
+  # mutable state.
   class Logger
     LEVELS = { debug: 0, info: 1, warn: 2, error: 3 }.freeze
     DEFAULT_LEVEL = :warn
 
-    @level = LEVELS.fetch(DEFAULT_LEVEL)
-    @target = $stderr
-
-    class << self
-      attr_accessor :target
-      attr_reader :level
-
-      def level=(name)
-        @level = LEVELS.fetch(name.to_sym) { LEVELS.fetch(DEFAULT_LEVEL) }
-      end
-
-      def level_name
-        LEVELS.key(@level) || DEFAULT_LEVEL
-      end
-
-      LEVELS.each_key do |name|
-        define_method(name) do |msg|
-          emit(name, msg)
-        end
-      end
-
-      # Reset to defaults — used by specs and between pipeline runs.
-      def reset!
-        @level = LEVELS.fetch(DEFAULT_LEVEL)
-        @target = $stderr
-      end
-
-      private
-
-      def emit(level_name, msg)
-        threshold = LEVELS.fetch(level_name)
-        return if threshold < @level
-
-        @target.puts "[#{level_name}] #{msg}"
-      end
+    # Picked up once on the Ractor that loads this file (the main Ractor);
+    # ENV is not readable from non-main Ractors.
+    ENV_LEVEL = begin
+      env_level = ENV['ARROOLIO_LOG_LEVEL'].to_s.strip
+      env_level.empty? ? nil : env_level.to_sym
     end
 
-    # Pick up the env var on first load. Allows
-    # +ARROOLIO_LOG_LEVEL=debug bundle exec rake+ without code changes.
-    env_level = ENV['ARROOLIO_LOG_LEVEL'].to_s.strip
-    self.level = env_level unless env_level.empty?
+    attr_reader :level
+    attr_accessor :target
+
+    def initialize(level: ENV_LEVEL || DEFAULT_LEVEL, target: $stderr)
+      @level = LEVELS.fetch(level.to_sym) { LEVELS.fetch(DEFAULT_LEVEL) }
+      @target = target
+    end
+
+    def level=(name)
+      @level = LEVELS.fetch(name.to_sym) { LEVELS.fetch(DEFAULT_LEVEL) }
+    end
+
+    def level_name
+      LEVELS.key(@level) || DEFAULT_LEVEL
+    end
+
+    def debug(msg) = emit(:debug, msg)
+
+    def info(msg) = emit(:info, msg)
+
+    def warn(msg) = emit(:warn, msg)
+
+    def error(msg) = emit(:error, msg)
+
+    # Restores default level and target.
+    def reset!
+      @level = LEVELS.fetch(DEFAULT_LEVEL)
+      @target = $stderr
+    end
+
+    private
+
+    def emit(level_name, msg)
+      threshold = LEVELS.fetch(level_name)
+      return if threshold < @level
+
+      @target.puts "[#{level_name}] #{msg}"
+    end
+
+    # The Logger owned by the current Ractor's Context.
+    class << self
+      def current = Context.current.logger
+
+      def level = current.level
+
+      def level=(name)
+        current.level = name
+      end
+
+      def level_name = current.level_name
+
+      def target = current.target
+
+      def target=(target)
+        current.target = target
+      end
+
+      def debug(msg) = current.debug(msg)
+
+      def info(msg) = current.info(msg)
+
+      def warn(msg) = current.warn(msg)
+
+      def error(msg) = current.error(msg)
+
+      # Restores the current Ractor's Logger to defaults.
+      def reset! = current.reset!
+    end
   end
 end

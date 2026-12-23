@@ -5,16 +5,21 @@ module Arrolio
   # TableLayout, ImageFlowable, etc. — anything that needs to ask
   # "how wide is this string at this size in this font?".
   #
+  # Metrics come from the current Ractor's Context registry (Ractor
+  # safety: metric caches are CONTEXT information, never shared); pass
+  # +metrics:+ to inject an explicit registry instead.
+  #
   # Encapsulates the relationship between character_spacing (Tc),
   # word_spacing (Tw), and the underlying glyph widths — matches
   # what the renderer actually emits.
   class GlyphMeasurer
-    attr_reader :font_name, :metrics
+    attr_reader :font_name, :metrics, :metrics_registry
 
-    def initialize(font_name:, style: :regular)
+    def initialize(font_name:, style: :regular, metrics: nil)
       @font_name = font_name.to_s
       @style = style
-      @metrics = ::Arrolio::FontMetrics::Registry[@font_name]
+      @metrics_registry = metrics || ::Arrolio::Context.current.metrics
+      @metrics = @metrics_registry[@font_name]
     end
 
     def available?
@@ -24,7 +29,7 @@ module Arrolio
     def metrics_for(font_name)
       return @metrics if font_name.nil? || font_name.to_s == @font_name
 
-      ::Arrolio::FontMetrics::Registry[font_name.to_s]
+      @metrics_registry[font_name.to_s]
     end
 
     # +font_name+ lets a paragraph-level measurer price a run that

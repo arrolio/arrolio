@@ -10,6 +10,7 @@ require 'mml'
 # the gem and is rendered via Arrolio::ConfigDrivenPipeline.
 module Arrolio
   autoload :VERSION, 'arrolio/version'
+  autoload :Context, 'arrolio/context'
   autoload :Error, 'arrolio/error'
   autoload :LayoutError, 'arrolio/error'
   autoload :RenderError, 'arrolio/error'

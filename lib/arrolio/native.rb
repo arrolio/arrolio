@@ -26,16 +26,39 @@ module Arrolio
   # Flavor is accepted; the engine then loads the flavor files from disk.
   # `available?` is true when the extension loaded; otherwise every entry
   # point raises `LoadError` and the pure-Ruby engine remains the reference.
+  #
+  # Ractor safety: the extension is loaded once, on the Ractor that loads
+  # this file (the main Ractor — a non-main Ractor cannot define the
+  # extension's methods), and its availability is a frozen constant, so it
+  # is GLOBAL READ-ONLY state every Ractor can read. The module functions
+  # are stateless (input in, JSON/bytes out) and may be called from any
+  # Ractor. Flavor, Metadata and Pipeline are frozen value objects and are
+  # shareable when built from shareable inputs.
   module Native
+    NATIVE_STATE = begin
+      ruby_version = RUBY_VERSION.split('.').take(2).join('.')
+      begin
+        require "arrolio/#{ruby_version}/arrolio_native"
+        :loaded
+      rescue LoadError
+        begin
+          require 'arrolio/arrolio_native'
+          :loaded
+        rescue LoadError
+          :unavailable
+        end
+      end
+    end
+
     # In-memory flavor configuration (layout_spec / adapter_rules / flow_rules).
     class Flavor
       attr_reader :name, :layout_spec, :adapter_rules, :flow_rules
 
       def initialize(layout_spec:, adapter_rules:, flow_rules:, name: nil)
-        @name = name.to_s
-        @layout_spec = layout_spec.to_s
-        @adapter_rules = adapter_rules.to_s
-        @flow_rules = flow_rules.to_s
+        @name = name.to_s.dup.freeze
+        @layout_spec = layout_spec.to_s.dup.freeze
+        @adapter_rules = adapter_rules.to_s.dup.freeze
+        @flow_rules = flow_rules.to_s.dup.freeze
         freeze
       end
 
@@ -70,11 +93,13 @@ module Arrolio
       attr_reader :title, :author, :lang, :direction, :extras
 
       def initialize(title: nil, author: nil, lang: nil, direction: nil, **extras)
-        @title = title
-        @author = author
-        @lang = lang
-        @direction = direction
-        @extras = extras.freeze
+        @title = frozen_string(title)
+        @author = frozen_string(author)
+        @lang = frozen_string(lang)
+        @direction = frozen_string(direction)
+        # Deep-freezes the extras (including nested values) so the Metadata
+        # value object is Ractor-shareable like the rest of its fields.
+        @extras = Ractor.make_shareable(extras)
         freeze
       end
 
@@ -88,9 +113,17 @@ module Arrolio
         extras.each { |key, value| entries[key.to_s] = value }
         entries
       end
+
+      private
+
+      def frozen_string(value)
+        value.nil? ? nil : value.to_s.dup.freeze
+      end
     end
 
     # Binds a flavor and engine options for reuse across documents.
+    # Options are deep-frozen: the pipeline is an immutable value object
+    # that can be shared across Ractors (inputs must be shareable too).
     #
     #   pipeline = Arrolio::Native::Pipeline.new(flavor, metadata: metadata)
     #   pipeline.layout_json(xml)
@@ -100,7 +133,9 @@ module Arrolio
 
       def initialize(flavor, **options)
         @flavor = flavor
-        @options = options.freeze
+        # Deep-freezes the options (including nested values) so the Pipeline
+        # value object is Ractor-shareable like the Flavor it carries.
+        @options = Ractor.make_shareable(options)
         freeze
       end
 
@@ -148,7 +183,7 @@ module Arrolio
     class << self
       # Whether the compiled native extension loaded successfully.
       def available?
-        native_load! == :loaded
+        NATIVE_STATE == :loaded
       end
 
       # Engine crate version (e.g. "0.1.0").
@@ -233,29 +268,17 @@ module Arrolio
         _format_model_language(input.to_s)
       end
 
-      # Loads the extension once (lazily). Returns :loaded or :unavailable.
+      # Kept for callers that used the lazy loader: the extension is loaded
+      # once when this file loads, so the state is the NATIVE_STATE constant
+      # rather than mutable module state.
       def native_load!
-        return @native_state unless @native_state.nil? || @native_state == :pending
-
-        @native_state = :pending
-        @native_state = begin
-          ruby_version = RUBY_VERSION.split('.').take(2).join('.')
-          require "arrolio/#{ruby_version}/arrolio_native"
-          :loaded
-        rescue LoadError
-          begin
-            require 'arrolio/arrolio_native'
-            :loaded
-          rescue LoadError
-            :unavailable
-          end
-        end
+        NATIVE_STATE
       end
 
       private
 
       def ensure_loaded!
-        return if native_load! == :loaded
+        return if NATIVE_STATE == :loaded
 
         raise LoadError,
               'arrolio native extension is not available; the pure-Ruby ' \
