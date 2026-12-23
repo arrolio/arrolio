@@ -6,8 +6,3 @@ members = ["ext/arrolio_native"]
 opt-level = 3
 lto = "off"
 codegen-units = 1
-
-# rb-sys is pinned to a git rev that includes Ruby 4.0 fixes not yet on
-# crates.io (same rev as parsanol-ruby).
-[patch.crates-io]
-rb-sys = { git = "https://github.com/oxidize-rb/rb-sys.git", rev = "daa12b6521a0c442a705d7f9a929029119aab1d6" }
