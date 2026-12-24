@@ -29,36 +29,58 @@ fn main() {
         env::var("RBCONFIG_AR").ok(),
     ));
 
+    if let Ok(cargo) = env::var("CARGO") {
+        if let Ok(o) = std::process::Command::new(cargo).arg("--version").output() {
+            diag(format!("cargo={}", String::from_utf8_lossy(&o.stdout).trim()));
+        }
+    }
     let out = Path::new(&out_dir);
-    if let Some(build_dir) = out.parent() {
-        if let Some(profile_dir) = build_dir.parent() {
-            if let Ok(rd) = fs::read_dir(profile_dir) {
-                let names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-                diag(format!("profile_dir={} all={:?}", profile_dir.display(), names));
-                for name in names {
-                    if !name.starts_with("rb-sys-") {
-                        continue;
-                    }
-                    let cc = profile_dir.join(&name).join("out").join("cc");
-                    if let Ok(entries) = fs::read_dir(&cc) {
-                        for f in entries.flatten() {
-                            let p = f.path();
-                            let meta = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-                            let mut head = Vec::new();
-                            if p.extension().map(|x| x == "a").unwrap_or(false) {
-                                if let Ok(bytes) = fs::read(&p) {
-                                    head = bytes[..bytes.len().min(240)].to_vec();
-                                }
-                            }
-                            let head_str: String = head
-                                .iter()
-                                .map(|b| if b.is_ascii_graphic() || *b == b' ' { *b as char } else { '.' })
-                                .collect();
-                            diag(format!("cc={} file={} size={} head={:?}", cc.display(), p.file_name().unwrap().to_string_lossy(), meta, head_str));
+    // Walk up to the profile dir (the directory called "build"'s parent).
+    let mut profile_dir = out.parent();
+    let mut found_profile = None;
+    while let Some(p) = profile_dir {
+        if p.file_name().map(|n| n == "build").unwrap_or(false) {
+            found_profile = p.parent();
+            break;
+        }
+        profile_dir = p.parent();
+    }
+    if let Some(profile_dir) = found_profile {
+        let build_dir = profile_dir.join("build");
+        if let Ok(rd) = fs::read_dir(&build_dir) {
+            let mut cc_dirs = Vec::new();
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if name.starts_with("rb-sys-") {
+                    cc_dirs.push(e.path().join("out").join("cc"));
+                } else if name == "rb-sys" {
+                    if let Ok(rd2) = fs::read_dir(e.path()) {
+                        for e2 in rd2.flatten() {
+                            cc_dirs.push(e2.path().join("out").join("cc"));
                         }
-                    } else {
-                        diag(format!("cc_missing={}", cc.display()));
                     }
+                }
+            }
+            diag(format!("build_dir={} cc_dirs={:?}", build_dir.display(), cc_dirs));
+            for cc in cc_dirs {
+                if let Ok(entries) = fs::read_dir(&cc) {
+                    for f in entries.flatten() {
+                        let p = f.path();
+                        let meta = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+                        let mut head = Vec::new();
+                        if p.extension().map(|x| x == "a").unwrap_or(false) {
+                            if let Ok(bytes) = fs::read(&p) {
+                                head = bytes[..bytes.len().min(240)].to_vec();
+                            }
+                        }
+                        let head_str: String = head
+                            .iter()
+                            .map(|b| if b.is_ascii_graphic() || *b == b' ' { *b as char } else { '.' })
+                            .collect();
+                        diag(format!("cc={} file={} size={} head={:?}", cc.display(), p.file_name().unwrap().to_string_lossy(), meta, head_str));
+                    }
+                } else {
+                    diag(format!("cc_missing={}", cc.display()));
                 }
             }
         }
