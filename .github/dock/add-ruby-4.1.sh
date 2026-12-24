@@ -82,7 +82,10 @@ for d in /usr/local/rake-compiler/ruby/*/ruby-4.1.0-preview2; do
   fi
 done
 
-if [ "$platform" = arm64-darwin ]; then
+if [ "$platform" = arm64-darwin ] &&
+   ! grep -q 'rbconfig-arm64-darwin-4\.1\.0' /usr/local/rake-compiler/config.yml; then
+  # The cross-ruby may report its platform as aarch64-darwin (as in
+  # rake-compiler-dock 1.13.0.rc2's template); add the arm64-darwin alias.
   grep -E 'rbconfig-aarch64-darwin-4\.1\.0' /usr/local/rake-compiler/config.yml |
     sed 's/rbconfig-[a-z0-9_]*-darwin/rbconfig-arm64-darwin/' >> /usr/local/rake-compiler/config.yml
 fi
