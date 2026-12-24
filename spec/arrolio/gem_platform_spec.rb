@@ -51,6 +51,18 @@ RSpec.describe Arrolio::GemPlatform do
     end
   end
 
+  it 'synchronizes original_platform so RubyGems 3.4-3.5 metadata serializes the stamped platform' do
+    {
+      'x86_64-linux' => 'x86_64-linux-gnu',
+      'aarch64-linux' => 'aarch64-linux-gnu',
+      'arm-linux' => 'arm-linux-gnueabihf'
+    }.each do |legacy, gnu|
+      spec = described_class.stamp(spec_for(legacy))
+
+      expect(spec.original_platform.to_s).to eq(gnu)
+    end
+  end
+
   it 'applies the RubyGems 3.3.22 floor to stamped gems' do
     spec = described_class.stamp(spec_for('x86_64-linux'))
 

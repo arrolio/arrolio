@@ -24,7 +24,13 @@ module Arrolio
       return spec unless glibc_linux?(spec.platform)
 
       gnu_version = spec.platform.cpu == 'arm' ? 'gnueabihf' : 'gnu'
-      spec.platform = Gem::Platform.new([spec.platform.cpu, 'linux', gnu_version])
+      gnu_platform = Gem::Platform.new([spec.platform.cpu, 'linux', gnu_version])
+      spec.platform = gnu_platform
+      # RubyGems 3.4-3.5 serialize the gem metadata `platform:` from
+      # `@original_platform`, and their `platform=` does not replace an
+      # already-set `@original_platform` (rake-compiler sets the legacy
+      # platform first). Sync it so the metadata matches the filename.
+      spec.original_platform = gnu_platform.to_s
       spec.required_rubygems_version =
         if spec.required_rubygems_version == Gem::Requirement.default
           Gem::Requirement.new(GLIBC_RUBYGEMS_FLOOR)
