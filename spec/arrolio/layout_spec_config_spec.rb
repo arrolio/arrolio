@@ -66,6 +66,24 @@ RSpec.describe Arrolio::LayoutSpec do
       expect(spec.cover_logo_config).to eq(other.cover_logo_config)
     end
   end
+
+  describe 'Ractor shareability' do
+    it 'is deep-frozen, so a LayoutSpec loaded once can be shared with workers' do
+      layout = described_class::Loader.load(<<~YAML)
+        default_page_template: body
+        page_templates:
+          body:
+            page_size: A4
+        styles:
+          body:
+            font_name: Helvetica
+      YAML
+
+      expect(layout).to be_frozen
+      expect(Ractor.shareable?(layout)).to be(true)
+      expect(Ractor.shareable?(layout.styles)).to be(true)
+    end
+  end
 end
 
 RSpec.describe Arrolio::Renderer::Pdf do

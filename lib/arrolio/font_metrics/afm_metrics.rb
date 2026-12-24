@@ -7,6 +7,25 @@ module Arrolio
     class AfmMetrics
       UNITS_PER_EM = 1000
 
+      # Unicode codepoint → PostScript glyph name, parsed once at load time
+      # from the gem's Adobe Glyph List copy. GLOBAL READ-ONLY content: the
+      # table is deep-frozen, so every Ractor reads the same shareable
+      # snapshot. (Pdfrb::Font::GlyphList fills module state on first use,
+      # which neither loads nor reads in a non-main Ractor.)
+      UNICODE_GLYPH_NAMES = begin
+        table = {}
+        File.foreach(DataDir.glyphlist) do |line|
+          next if line.start_with?('#')
+
+          name, value = line.split(';', 2)
+          next if value.nil? || value.strip.empty?
+
+          table[value.strip.ord] ||= name.strip
+        end
+        (0x21..0x7E).each { |codepoint| table[codepoint] ||= codepoint.chr }
+        Ractor.make_shareable(table)
+      end
+
       attr_reader :font_name, :afm
 
       def initialize(font_name, afm)
@@ -66,25 +85,7 @@ module Arrolio
       end
 
       def glyph_name_for(char)
-        @glyph_name_cache ||= {}
-        return @glyph_name_cache[char] if @glyph_name_cache.key?(char)
-
-        @glyph_name_cache[char] = unicode_to_name[char.ord]
-      end
-
-      def unicode_to_name
-        return @unicode_to_name if @unicode_to_name
-
-        table = Pdfrb::Font::GlyphList.table
-        @unicode_to_name = {}
-        table.each do |gname, str|
-          cp = str.ord
-          @unicode_to_name[cp] ||= gname if cp
-        end
-        (0x21..0x7E).each do |cp|
-          @unicode_to_name[cp] ||= cp.chr
-        end
-        @unicode_to_name
+        UNICODE_GLYPH_NAMES[char.ord]
       end
     end
   end

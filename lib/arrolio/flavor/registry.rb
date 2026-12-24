@@ -28,6 +28,10 @@ module Arrolio
         # Register a flavor by name. +pipeline_class+ must respond
         # to +.render(xml, io:, **opts)+.
         def register(name, pipeline_class)
+          Context.require_main_ractor!(
+            'Arrolio::Flavor::Registry.register',
+            reason: 'flavors register their pipeline at load time, on the main Ractor'
+          )
           @flavors = @flavors.merge(name.to_sym => pipeline_class).freeze
           pipeline_class
         end
@@ -53,6 +57,10 @@ module Arrolio
 
         # Clear all registrations — used in specs.
         def reset!
+          Context.require_main_ractor!(
+            'Arrolio::Flavor::Registry.reset!',
+            reason: 'flavor registrations are managed on the main Ractor'
+          )
           @flavors = {}.freeze
         end
       end

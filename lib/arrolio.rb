@@ -21,6 +21,7 @@ module Arrolio
   autoload :FlavorError, 'arrolio/error'
   autoload :RactorContractError, 'arrolio/error'
   autoload :Diagnostics, 'arrolio/diagnostics'
+  autoload :DataDir, 'arrolio/data_dir'
   autoload :Logger, 'arrolio/logger'
   autoload :Color, 'arrolio/color'
   autoload :TextDirection, 'arrolio/text_direction'

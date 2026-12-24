@@ -26,6 +26,17 @@ RSpec.describe Arrolio::Global do
     end
   end
 
+  describe '.load' do
+    it 'lazily registers the block value on the main Ractor and then returns the snapshot' do
+      value = described_class.load(:lazy_probe) { { 'codes' => ['a', 'b'] } }
+
+      expect(value).to eq('codes' => ['a', 'b'])
+      expect(described_class.load(:lazy_probe)).to equal(described_class[:lazy_probe])
+      expect(Ractor.shareable?(described_class[:lazy_probe])).to be(true)
+      expect(described_class.load(:lazy_probe) { raise 'block must not run twice' }).to eq(value)
+    end
+  end
+
   describe '.key? and .names' do
     it 'reflect registrations' do
       described_class.register(:x, 'x')

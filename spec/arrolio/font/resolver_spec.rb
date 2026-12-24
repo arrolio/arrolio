@@ -115,6 +115,24 @@ RSpec.describe Arrolio::Font::Resolver do
       # fontist is not in arroolio's Gemfile; lookup falls through silently
       expect { resolver.resolve('SomeUnlikelyFont') }.not_to raise_error
     end
+
+    it 'surfaces the main-Ractor contract error from a worker instead of swallowing it' do
+      # A subclass that reports Fontist as loaded: the guard must fire before
+      # any Fontist call, and the lookup\'s error fallback must not eat it.
+      with_fontist = Class.new(described_class) do
+        private
+
+        def fontist_available? = true
+      end
+      message = ractor_value(Ractor.new(with_fontist) do |klass|
+        klass.new(use_fontist: true).resolve('SomeUnlikelyFont')
+        'no error'
+      rescue Arrolio::RactorContractError => e
+        e.message
+      end)
+
+      expect(message).to include('cannot run in a non-main Ractor').and include('Fontist')
+    end
   end
 end
 

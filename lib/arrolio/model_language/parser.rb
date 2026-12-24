@@ -15,12 +15,26 @@ module Arrolio
 
       class << self
         # The parsed PARG artifact for +context+ (default: the current
-        # Ractor's Context). The parse is cached per Context — CONTEXT
-        # information, never shared.
+        # Ractor's Context). The artifact is immutable once parsed, so the
+        # main Ractor publishes it as GLOBAL READ-ONLY content (a frozen
+        # snapshot every Ractor reads); a worker that parses before the main
+        # Ractor ever did builds a private copy on its own Context instead.
         def artifact(context: Context.current)
           context.artifacts.fetch(ARTIFACT_KEY) do
-            Parsanol::PARG::Artifact.from_json(File.read(ARTIFACT_PATH))
+            if Context.main_ractor?
+              Global.load(ARTIFACT_KEY) { Ractor.make_shareable(load_artifact) }
+            elsif Global.key?(ARTIFACT_KEY)
+              Global[ARTIFACT_KEY]
+            else
+              load_artifact
+            end
           end
+        end
+
+        private
+
+        def load_artifact
+          Parsanol::PARG::Artifact.from_json(File.read(ARTIFACT_PATH))
         end
       end
 

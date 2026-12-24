@@ -36,6 +36,44 @@ RSpec.describe 'Ractor conformance',
       expect(known).to be(true)
     end
 
+    it 'measures non-ASCII AFM text through the shared glyph-name table' do
+      text = 'Héllo €'
+      expected = Arrolio::GlyphMeasurer.new(font_name: 'Helvetica')
+                                       .width_of_string(text, font_size: 12)
+      width = ractor_value(Ractor.new(text) do |sample|
+        Arrolio::GlyphMeasurer.new(font_name: 'Helvetica')
+                              .width_of_string(sample, font_size: 12)
+      end)
+
+      expect(width).to eq(expected)
+    end
+
+    it 'uses a LayoutSpec loaded on the main Ractor as read-only content' do
+      spec = Arrolio::LayoutSpec::Loader.load(<<~YAML)
+        page_templates:
+          A4:
+            size: [210mm, 297mm]
+            regions: {}
+        default_page_template: A4
+        styles:
+          body: {font_name: Times-Roman}
+        flows: {}
+      YAML
+      font_name = ractor_value(Ractor.new(spec) { |layout| layout.resolve_style('body').font_name })
+
+      expect(Ractor.shareable?(spec)).to be(true)
+      expect(font_name).to eq('Times-Roman')
+    end
+
+    it 'reads global content lazily registered on the main Ractor' do
+      Arrolio::Global.load(:ractor_probe) { { 'codes' => ['a', 'b'] } }
+      value = ractor_value(Ractor.new { Arrolio::Global[:ractor_probe] })
+
+      expect(value).to eq('codes' => ['a', 'b'])
+    ensure
+      Arrolio::Global.reset!
+    end
+
     it 'parses the model language with its own artifact cache' do
       source = 'psm "0.1.0" { document: {title: "T", lang: "en", direction: ltr} ' \
                'pages: [] streams: [] anchors: [] ' \
@@ -46,6 +84,34 @@ RSpec.describe 'Ractor conformance',
       end)
 
       expect(version).to eq('0.1.0')
+    end
+
+    it 'reuses the artifact the main Ractor published instead of re-parsing it' do
+      Arrolio::Global.reset!
+      # A fresh main-Ractor Context misses its cache and publishes the artifact.
+      Arrolio::Context.isolated { Arrolio::ModelLanguage::Parser.artifact }
+      shared = ractor_value(Ractor.new do
+        Arrolio::ModelLanguage::Parser.artifact(context: Arrolio::Context.new)
+                       .equal?(Arrolio::Global[:model_language_artifact])
+      end)
+
+      expect(shared).to be(true)
+    ensure
+      Arrolio::Global.reset!
+    end
+
+    it 'parses with a private artifact when the main Ractor never loaded it' do
+      Arrolio::Global.reset!
+      source = 'psm "0.1.0" { document: {title: "T", lang: "en", direction: ltr} ' \
+               'pages: [] streams: [] anchors: [] }'
+      version = ractor_value(Ractor.new(source) do |text|
+        Arrolio::ModelLanguage.parse_document(text).version
+      end)
+
+      expect(version).to eq('0.1.0')
+      expect(Arrolio::Global).not_to be_key(:model_language_artifact)
+    ensure
+      Arrolio::Global.reset!
     end
 
     it 'builds a Context that is complete on its own' do
@@ -124,6 +190,39 @@ RSpec.describe 'Ractor conformance',
       end)
 
       expect(message).to include('cannot run in a non-main Ractor').and include('Pdfrb')
+    end
+
+    it 'raises RactorContractError for global registrations from a worker' do
+      message = ractor_value(Ractor.new do
+        Arrolio::Global.register(:worker_probe, 1)
+        'no error'
+      rescue Arrolio::RactorContractError => e
+        e.message
+      end)
+
+      expect(message).to include('cannot run in a non-main Ractor').and include('Global.register')
+    end
+
+    it 'raises RactorContractError for a lazy global the main Ractor never loaded' do
+      message = ractor_value(Ractor.new do
+        Arrolio::Global.load(:never_registered_probe) { 1 }
+        'no error'
+      rescue Arrolio::RactorContractError => e
+        e.message
+      end)
+
+      expect(message).to include('cannot run in a non-main Ractor').and include('Global.register')
+    end
+
+    it 'raises RactorContractError for flavor registrations from a worker' do
+      message = ractor_value(Ractor.new do
+        Arrolio::Flavor::Registry.register(:worker_probe, Class.new)
+        'no error'
+      rescue Arrolio::RactorContractError => e
+        e.message
+      end)
+
+      expect(message).to include('cannot run in a non-main Ractor').and include('Flavor::Registry.register')
     end
   end
 end

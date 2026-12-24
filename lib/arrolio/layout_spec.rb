@@ -31,7 +31,11 @@ module Arrolio
       @annotation_lanes = (annotation_lanes || {}).transform_keys(&:to_s).freeze
       @layers = Array(layers).freeze
       validate!
-      freeze
+      # Deep-freezes every reachable value (templates, styles, config
+      # hashes), so the LayoutSpec is shareable GLOBAL READ-ONLY content:
+      # load it once on the main Ractor and hand it to any number of
+      # workers.
+      Ractor.make_shareable(self)
     end
 
     def page_template(name = nil)
