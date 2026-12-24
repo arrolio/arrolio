@@ -475,7 +475,11 @@ jobs:
       - name: Install and test gem
         run: |
           ruby -v
-          gem install pkg/arrolio-*.gem --verbose
+          # no dependencies: fontist 1.x's transitive seven-zip gem does not
+          # compile on Ruby 4.1; the smoke script falls back to the gem's
+          # native loader (full dependency resolution is covered by the
+          # rake suite on Ruby 4.1).
+          gem install pkg/arrolio-*.gem --verbose --ignore-dependencies
           ruby .github/scripts/test_installed_gem.rb
 
   # Smoke test macOS Apple Silicon Ruby 4.1 binary.
@@ -498,7 +502,11 @@ jobs:
       - name: Install and test gem
         run: |
           ruby -v
-          gem install pkg/arrolio-*.gem --verbose
+          # no dependencies: fontist 1.x's transitive seven-zip gem does not
+          # compile on Ruby 4.1; the smoke script falls back to the gem's
+          # native loader (full dependency resolution is covered by the
+          # rake suite on Ruby 4.1).
+          gem install pkg/arrolio-*.gem --verbose --ignore-dependencies
           ruby .github/scripts/test_installed_gem.rb
 
   release:
