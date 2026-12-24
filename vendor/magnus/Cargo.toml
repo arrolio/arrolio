@@ -1,0 +1,43 @@
+# Vendored copy of magnus 0.9.4 (MIT, https://github.com/matsadler/magnus).
+#
+# Carries one local patch: Ruby 4.1 introduced rb_len_t (64-bit on 64-bit
+# Windows, where long is 32-bit); magnus 0.9.4 passes c_long to the length
+# APIs, which fails to compile against Ruby 4.1's Windows bindings. The
+# patch uses rb_len_t for those arguments and parameters.
+[package]
+name = "magnus"
+version = "0.9.4"
+edition = "2024"
+rust-version = "1.85"
+description = "High level Ruby bindings. Write Ruby extension gems in Rust, or call Ruby code from a Rust binary."
+keywords = ["ruby", "rubygem", "extension", "gem"]
+categories = ["api-bindings", "development-tools::ffi"]
+repository = "https://github.com/matsadler/magnus"
+documentation = "https://docs.rs/magnus/"
+license = "MIT"
+
+[features]
+default = ["old-api", "io"]
+bytes = ["dep:bytes"]
+chrono = ["dep:chrono"]
+embed = ["rb-sys/link-ruby"]
+old-api = []
+rb-sys = []
+io = []
+
+[dependencies]
+bytes = { version = "1", optional = true }
+chrono = { version = "0.4.38", optional = true }
+magnus-macros = "0.9.1"
+rb-sys = { version = "0.9.124", default-features = false, features = [
+    "bindgen-rbimpls",
+    "bindgen-deprecated-types",
+    "stable-api",
+] }
+seq-macro = "0.3"
+
+[build-dependencies]
+rb-sys-env = "0.2.3"
+
+[lib]
+doc-scrape-examples = false
