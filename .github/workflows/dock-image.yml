@@ -1,0 +1,73 @@
+---
+name: Build dock images (Ruby 4.1)
+
+# Builds the cross-compile dock images for the Ruby 4.1 native gems:
+# rbsys/<platform>:docker-rake-compiler-dock-1.13 (rake-compiler-dock
+# 1.13.0.rc1, Ruby 4.1.0-preview1 / ABI 7) extended with the Ruby
+# 4.1.0-preview2 cross-ruby (ABI 8) — the step rake-compiler-dock
+# 1.13.0.rc2 made, before the rbsys images were rebuilt.
+#
+# Images are pushed to ghcr.io/arrolio/ruby-dock:<platform>-4.1.0-preview2
+# and pulled by gem-build.yml / release.yml through RCD_IMAGE.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/dock/**'
+      - '.github/workflows/dock-image.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: dock-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Dock image (${{ matrix.platform }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - x86_64-linux
+          - aarch64-linux
+          - arm-linux
+          - x86_64-linux-musl
+          - aarch64-linux-musl
+          - arm-linux-musl
+          - arm64-darwin
+          - x86_64-darwin
+          - x64-mingw-ucrt
+          - aarch64-mingw-ucrt
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --build-arg BASE_IMAGE=rbsys/${{ matrix.platform }}:docker-rake-compiler-dock-1.13 \
+            --build-arg DOCK_PLATFORM=${{ matrix.platform }} \
+            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            -t "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0-preview2" \
+            .github/dock
+
+      - name: Verify image
+        run: |
+          docker run --rm "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0-preview2" bash -c '
+            set -e
+            ls -d /usr/local/rake-compiler/ruby/*/ruby-4.1.0-preview2
+            grep -E "rbconfig-[^ ]*-4\.1\.0" /usr/local/rake-compiler/config.yml
+          '
+
+      - name: Push image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0-preview2"
