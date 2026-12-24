@@ -14,7 +14,7 @@ module Arrolio
       # which neither loads nor reads in a non-main Ractor.)
       UNICODE_GLYPH_NAMES = begin
         table = {}
-        File.foreach(DataDir.glyphlist) do |line|
+        File.foreach(DataDir.glyphlist, encoding: 'UTF-8') do |line|
           next if line.start_with?('#')
 
           name, value = line.split(';', 2)
