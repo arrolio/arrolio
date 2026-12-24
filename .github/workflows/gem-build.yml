@@ -92,7 +92,7 @@ jobs:
           platform: ${{ matrix.ruby-platform }}
           # Build static libleptris for this container's target and export
           # LEPTRIS_LIB_PATH into the rake build's environment.
-          pre-script: 'export LEPTRIS_LIB_PATH="$(bash .github/scripts/build-libleptris-static.sh)"'
+          pre-script: 'export LEPTRIS_LIB_PATH="$(bash .github/scripts/build-libleptris-static.sh)" && eval "$(bash .github/scripts/darwin-cross-tools.sh)"'
       - name: Verify Linux glibc gem platform stamp
         if: matrix.ruby-platform == 'x86_64-linux' || matrix.ruby-platform == 'aarch64-linux' || matrix.ruby-platform == 'arm-linux'
         run: |
