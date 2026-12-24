@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+module Arrolio
+  # Build-time platform stamping for Linux glibc gems.
+  #
+  # RubyGems' `Gem::Platform#===` treats a versionless linux gem platform
+  # (`x86_64-linux`, `aarch64-linux`, `arm-linux`) as matching a musl
+  # runtime as well (`"musl"` is in the linux wildcard list). Both the
+  # glibc and the musl gem then match on Alpine, and the resolver can pick
+  # the glibc gem. Stamping the glibc gem explicitly — `*-linux-gnu`, and
+  # `arm-linux-gnueabihf` for 32-bit ARM — makes `gem === runtime` true on
+  # glibc only (`normalized_linux_version` is nil for both) and false on
+  # musl. Musl gems keep their `-musl` tag.
+  module GemPlatform
+    # Matching a libc-versioned linux platform needs RubyGems >= 3.3.22
+    # (the same floor rake-compiler applies to `-musl` gems).
+    GLIBC_RUBYGEMS_FLOOR = '>= 3.3.22'
+
+    module_function
+
+    # Rewrites +spec.platform+ (and the RubyGems floor) in place for a
+    # Linux glibc native gem. Non-Linux and musl platforms are untouched.
+    def stamp(spec)
+      return spec unless glibc_linux?(spec.platform)
+
+      gnu_version = spec.platform.cpu == 'arm' ? 'gnueabihf' : 'gnu'
+      spec.platform = Gem::Platform.new([spec.platform.cpu, 'linux', gnu_version])
+      spec.required_rubygems_version =
+        if spec.required_rubygems_version == Gem::Requirement.default
+          Gem::Requirement.new(GLIBC_RUBYGEMS_FLOOR)
+        else
+          Gem::Requirement.new(spec.required_rubygems_version, GLIBC_RUBYGEMS_FLOOR)
+        end
+      spec
+    end
+
+    def glibc_linux?(platform)
+      platform.os == 'linux' && !platform.version.to_s.include?('musl')
+    end
+  end
+end
