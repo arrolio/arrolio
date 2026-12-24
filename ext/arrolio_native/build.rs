@@ -1,3 +1,11 @@
+use std::env;
+use std::fs;
+use std::path::Path;
+
+fn diag(msg: String) {
+    println!("cargo:warning=DIAG {msg}");
+}
+
 fn main() {
     // MRI loadables on macOS resolve ruby symbols from the host process
     // at load time; cargo's cdylib link defaults to failing on undefined
@@ -6,4 +14,53 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-undefined,dynamic_lookup");
     }
     println!("cargo:rerun-if-changed=build.rs");
+
+    let out_dir = env::var("OUT_DIR").unwrap_or_default();
+    let target = env::var("TARGET").unwrap_or_default();
+    let slug = target.replace('-', "_");
+    diag(format!(
+        "target={target} env_CC={:?} env_CC_t={:?} env_AR={:?} env_AR_t={:?} RUBY={:?} RBCONFIG_CC={:?} RBCONFIG_AR={:?}",
+        env::var("CC").ok(),
+        env::var(format!("CC_{slug}")).ok(),
+        env::var("AR").ok(),
+        env::var(format!("AR_{slug}")).ok(),
+        env::var("RUBY").ok(),
+        env::var("RBCONFIG_CC").ok(),
+        env::var("RBCONFIG_AR").ok(),
+    ));
+
+    let out = Path::new(&out_dir);
+    if let Some(build_dir) = out.parent() {
+        if let Some(profile_dir) = build_dir.parent() {
+            if let Ok(rd) = fs::read_dir(profile_dir) {
+                let names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+                diag(format!("profile_dir={} all={:?}", profile_dir.display(), names));
+                for name in names {
+                    if !name.starts_with("rb-sys-") {
+                        continue;
+                    }
+                    let cc = profile_dir.join(&name).join("out").join("cc");
+                    if let Ok(entries) = fs::read_dir(&cc) {
+                        for f in entries.flatten() {
+                            let p = f.path();
+                            let meta = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+                            let mut head = Vec::new();
+                            if p.extension().map(|x| x == "a").unwrap_or(false) {
+                                if let Ok(bytes) = fs::read(&p) {
+                                    head = bytes[..bytes.len().min(240)].to_vec();
+                                }
+                            }
+                            let head_str: String = head
+                                .iter()
+                                .map(|b| if b.is_ascii_graphic() || *b == b' ' { *b as char } else { '.' })
+                                .collect();
+                            diag(format!("cc={} file={} size={} head={:?}", cc.display(), p.file_name().unwrap().to_string_lossy(), meta, head_str));
+                        }
+                    } else {
+                        diag(format!("cc_missing={}", cc.display()));
+                    }
+                }
+            }
+        }
+    }
 }
