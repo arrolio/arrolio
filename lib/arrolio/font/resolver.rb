@@ -104,6 +104,8 @@ module Arrolio
         fontist_manifest = ::Fontist.manifest
         fontist_manifest.install(family) unless fontist_manifest.any? { |e| e.name == family }
         ::Fontist::Font.find(family).paths.first
+      rescue Arrolio::RactorContractError
+        raise
       rescue StandardError
         nil
       end

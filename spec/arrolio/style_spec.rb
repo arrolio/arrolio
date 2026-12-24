@@ -63,6 +63,15 @@ RSpec.describe Arrolio::Style::Registry do
     registry = described_class.new
     expect(registry.resolve(:nonexistent, fallback: Arrolio::Style::Definition.new(font_name: 'Courier'))).to be_frozen
   end
+
+  it 'resolves every name at construction and stays frozen and Ractor-shareable' do
+    registry = described_class.new('body' => { 'font_name' => 'Times-Roman' })
+
+    expect(registry).to be_frozen
+    expect(registry.overrides).to be_frozen
+    expect(Ractor.shareable?(registry)).to be(true)
+    expect(registry.resolve(:body)).to equal(registry.resolve(:body))
+  end
 end
 
 RSpec.describe Arrolio::Style::Loader do

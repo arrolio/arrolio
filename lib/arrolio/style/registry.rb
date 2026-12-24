@@ -4,45 +4,28 @@ require 'set'
 
 module Arrolio
   module Style
+    # Immutable style registry. Every registered name is resolved at
+    # construction time, so nothing mutates after +initialize+: the registry
+    # is deep-frozen, Ractor-shareable GLOBAL READ-ONLY content, and a
+    # LayoutSpec built around it can be shared across Ractors.
     class Registry
       attr_reader :overrides
 
       def initialize(overrides = {})
-        @overrides = {}
-        @resolution_cache = {}
-        overrides.each { |name, attrs| register(name, **attrs) }
+        @overrides = overrides.to_h { |name, attrs| [name.to_sym, attrs.transform_keys(&:to_sym)] }
+        @resolved = @overrides.keys.to_h { |name| [name, resolve_chain(name)] }
+        Ractor.make_shareable(@overrides)
+        Ractor.make_shareable(@resolved)
         freeze
       end
 
-      def register(name, **opts)
-        @overrides[name.to_sym] = opts.transform_keys(&:to_sym)
-        @resolution_cache.clear
-        name.to_sym
-      end
-
       def resolve(name, fallback: Definition.new)
-        key = name.to_sym
-        return fallback unless @overrides.key?(key)
-        return @resolution_cache[key] if @resolution_cache.key?(key)
-
-        chain = []
-        cursor = key
-        seen = Set.new
-        while cursor && @overrides.key?(cursor) && seen.add?(cursor)
-          chain << @overrides[cursor]
-          parent = @overrides[cursor][:parent]
-          cursor = parent&.to_sym
-        end
-        merged = chain.reverse_each.reduce({}) { |acc, h| acc.merge(h) }
-        merged.delete(:parent)
-        result = Definition.new(**merged)
-        @resolution_cache[key] = result
-        result
+        @resolved.fetch(name.to_sym, fallback)
       end
 
       def names = @overrides.keys
       def key?(name) = @overrides.key?(name.to_sym)
-      def [](name) = @overrides.[](name.to_sym)
+      def [](name) = @overrides[name.to_sym]
 
       def ==(other)
         other.is_a?(self.class) && overrides == other.overrides
@@ -52,6 +35,23 @@ module Arrolio
 
       def hash
         [self.class, overrides].hash
+      end
+
+      private
+
+      # Walks the +parent+ chain (oldest first) and merges the attributes.
+      def resolve_chain(name)
+        chain = []
+        cursor = name
+        seen = Set.new
+        while cursor && @overrides.key?(cursor) && seen.add?(cursor)
+          chain << @overrides[cursor]
+          parent = @overrides[cursor][:parent]
+          cursor = parent&.to_sym
+        end
+        merged = chain.reverse_each.reduce({}) { |acc, attrs| acc.merge(attrs) }
+        merged.delete(:parent)
+        Definition.new(**merged)
       end
     end
   end
