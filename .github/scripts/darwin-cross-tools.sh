@@ -41,3 +41,24 @@ echo "darwin-cross-tools: shebang wrappers for $target in $dir" >&2
 echo "export PATH=$dir:\$PATH"
 if [ -e "$dir/$cc_name" ]; then echo "export CC=$dir/$cc_name"; fi
 if [ -e "$dir/$ar_name" ]; then echo "export AR=$dir/$ar_name"; fi
+
+# A run that fell back to the host cc left an ELF object and a GNU-ar
+# archive in rb-sys's out/cc. Updating that archive in place with the
+# cross llvm-ar produces a file rustc's reader rejects ("LLVM error: The
+# end of the file was unexpectedly encountered"). Drop such stale dirs so
+# rb-sys-build (which reruns now that CC/AR changed) regenerates them.
+target_dir="${RB_SYS_CARGO_TARGET_DIR:-tmp/rb-sys-dock/${RUBY_TARGET}/target}"
+if [ -d "$target_dir" ]; then
+  while IFS= read -r cc_dir; do
+    for obj in "$cc_dir"/*.o; do
+      [ -f "$obj" ] || continue
+      magic=""
+      IFS= read -r -n 4 magic < "$obj" || true
+      if [ "$magic" = $'\x7fELF' ]; then
+        echo "darwin-cross-tools: removing stale $cc_dir (host-compiled ELF)" >&2
+        rm -rf "$cc_dir"
+        break
+      fi
+    done
+  done < <(find "$target_dir" -type d -path '*/build/rb-sys/*/out/cc' 2>/dev/null)
+fi
