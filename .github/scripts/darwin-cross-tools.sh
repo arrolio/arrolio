@@ -12,9 +12,10 @@
 # other platforms.
 set -euo pipefail
 
-target="${RUST_TARGET:-}"
-case "$target" in
-  *-apple-darwin) ;;
+# rb-sys-dock sets RUBY_TARGET to the rake platform name (arm64-darwin).
+case "${RUBY_TARGET:-}" in
+  arm64-darwin) target=aarch64-apple-darwin ;;
+  x86_64-darwin) target=x86_64-apple-darwin ;;
   *) exit 0 ;;
 esac
 
@@ -26,4 +27,5 @@ for tool in cc c++ clang clang++ ar ranlib; do
   printf '#!/bin/sh\nexec /bin/sh %s "$@"\n' "$real" > "$dir/${target}-${tool}"
   chmod +x "$dir/${target}-${tool}"
 done
+echo "darwin-cross-tools: shebang wrappers for $target in $dir" >&2
 echo "export PATH=$dir:\$PATH"
