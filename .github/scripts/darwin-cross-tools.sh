@@ -8,8 +8,12 @@
 # an ELF object the Mach-O linker cannot use.
 #
 # Put shebang wrappers for those tools ahead of the originals in PATH.
-# Prints an `export PATH=...` line for the caller to eval; prints nothing on
-# other platforms.
+# Also export CC/AR as absolute wrapper paths: rb-sys-build prefers $CC/$AR
+# over $CC_<target>, and watches them via rerun-if-env-changed, so a cached
+# build-script output from an earlier run (that fell back to host cc)
+# invalidates and recompiles.
+# Prints `export ...` lines for the caller to eval; prints nothing on other
+# platforms.
 set -euo pipefail
 
 # rb-sys-dock sets RUBY_TARGET to the rake platform name (arm64-darwin).
@@ -19,13 +23,21 @@ case "${RUBY_TARGET:-}" in
   *) exit 0 ;;
 esac
 
+# The image names its default tools through CC_<target> / AR_<target>.
+slug="${target//-/_}"
+v="CC_${slug}"; cc_name="${!v-}"; [ -n "$cc_name" ] || cc_name="${target}-cc"
+v="AR_${slug}"; ar_name="${!v-}"; [ -n "$ar_name" ] || ar_name="${target}-ar"
+
 dir=/tmp/osxcross-shebang-tools
 mkdir -p "$dir"
-for tool in cc c++ clang clang++ ar ranlib; do
-  real="/opt/osxcross/target/bin/${target}-${tool}"
-  [ -e "$real" ] || continue
-  printf '#!/bin/sh\nexec /bin/sh %s "$@"\n' "$real" > "$dir/${target}-${tool}"
-  chmod +x "$dir/${target}-${tool}"
+for name in "$cc_name" "$ar_name" "${target}-cc" "${target}-c++" "${target}-clang" "${target}-clang++" "${target}-ar" "${target}-ranlib"; do
+  real="/opt/osxcross/target/bin/${name}"
+  if [ ! -e "$real" ] || [ -e "$dir/$name" ]; then continue; fi
+  printf '#!/bin/sh\nexec /bin/sh %s "$@"\n' "$real" > "$dir/$name"
+  chmod +x "$dir/$name"
 done
+
 echo "darwin-cross-tools: shebang wrappers for $target in $dir" >&2
 echo "export PATH=$dir:\$PATH"
+if [ -e "$dir/$cc_name" ]; then echo "export CC=$dir/$cc_name"; fi
+if [ -e "$dir/$ar_name" ]; then echo "export AR=$dir/$ar_name"; fi
