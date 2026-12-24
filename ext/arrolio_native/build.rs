@@ -29,6 +29,18 @@ fn main() {
         env::var("RBCONFIG_AR").ok(),
     ));
 
+    for (label, cmd) in [
+        ("cc_tool", format!("{}", env::var(format!("CC_{}", target.replace('-', "_"))).unwrap_or_else(|_| "cc".into()))),
+        ("ar_tool", format!("{}", env::var(format!("AR_{}", target.replace('-', "_"))).unwrap_or_else(|_| "ar".into()))),
+    ] {
+        let mut parts = cmd.split_whitespace();
+        let prog = parts.next().unwrap_or("");
+        let res = std::process::Command::new(prog).arg("--version").output();
+        match res {
+            Ok(o) => diag(format!("{label}={cmd} spawn_ok status={:?} out={:?}", o.status.code(), String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or(""))),
+            Err(e) => diag(format!("{label}={cmd} spawn_err={e}")),
+        }
+    }
     if let Ok(cargo) = env::var("CARGO") {
         if let Ok(o) = std::process::Command::new(cargo).arg("--version").output() {
             diag(format!("cargo={}", String::from_utf8_lossy(&o.stdout).trim()));
@@ -68,16 +80,15 @@ fn main() {
                         let p = f.path();
                         let meta = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
                         let mut head = Vec::new();
-                        if p.extension().map(|x| x == "a").unwrap_or(false) {
-                            if let Ok(bytes) = fs::read(&p) {
-                                head = bytes[..bytes.len().min(240)].to_vec();
-                            }
+                        if let Ok(bytes) = fs::read(&p) {
+                            head = bytes[..bytes.len().min(240)].to_vec();
                         }
+                        let magic: String = head.iter().take(8).map(|b| format!("{:02x}", b)).collect();
                         let head_str: String = head
                             .iter()
                             .map(|b| if b.is_ascii_graphic() || *b == b' ' { *b as char } else { '.' })
                             .collect();
-                        diag(format!("cc={} file={} size={} head={:?}", cc.display(), p.file_name().unwrap().to_string_lossy(), meta, head_str));
+                        diag(format!("cc={} file={} size={} magic={} head={:?}", cc.display(), p.file_name().unwrap().to_string_lossy(), meta, magic, head_str));
                     }
                 } else {
                     diag(format!("cc_missing={}", cc.display()));
