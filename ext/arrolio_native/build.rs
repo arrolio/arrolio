@@ -29,6 +29,12 @@ fn main() {
         env::var("RBCONFIG_AR").ok(),
     ));
 
+    for t in ["aarch64-apple-darwin-cc", "aarch64-apple-darwin-clang", "aarch64-apple-darwin-ar", "aarch64-apple-darwin-ranlib"] {
+        let script = format!("p=$(command -v {t} 2>&1); echo path=$p; ls -ld \"$p\" 2>&1 | head -1; head -c 100 \"$p\" 2>/dev/null | tr '\\n' '~'");
+        if let Ok(o) = std::process::Command::new("sh").arg("-c").arg(&script).output() {
+            diag(format!("probe {t}: {}", String::from_utf8_lossy(&o.stdout)));
+        }
+    }
     for (label, cmd) in [
         ("cc_tool", format!("{}", env::var(format!("CC_{}", target.replace('-', "_"))).unwrap_or_else(|_| "cc".into()))),
         ("ar_tool", format!("{}", env::var(format!("AR_{}", target.replace('-', "_"))).unwrap_or_else(|_| "ar".into()))),
