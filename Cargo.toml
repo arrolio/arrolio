@@ -6,3 +6,9 @@ members = ["ext/arrolio_native"]
 opt-level = 3
 lto = "off"
 codegen-units = 1
+
+# Local patch: magnus 0.9.4 predates Ruby 4.1's rb_len_t (64-bit on
+# 64-bit Windows); the vendored copy makes the length arguments
+# compile against Ruby 4.1. See vendor/magnus/Cargo.toml.
+[patch.crates-io]
+magnus = { path = "vendor/magnus" }
