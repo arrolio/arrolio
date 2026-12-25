@@ -1,13 +1,13 @@
 ---
 name: Build dock images (Ruby 4.1)
 
-# Builds the cross-compile dock images for the Ruby 4.1 native gems:
-# rbsys/<platform>:docker-rake-compiler-dock-1.13 (rake-compiler-dock
-# 1.13.0.rc1, Ruby 4.1.0-preview1 / ABI 7) extended with the Ruby
-# 4.1.0-preview2 cross-ruby (ABI 8) — the step rake-compiler-dock
-# 1.13.0.rc2 made, before the rbsys images were rebuilt.
+# Builds the cross-compile dock images for the Ruby 4.1.0 final native gems:
+# rbsys/<platform>:docker-rake-compiler-dock-1.13 (which shipped the
+# 4.1.0-preview1 cross-ruby, ABI 7) extended with the Ruby 4.1.0 final
+# cross-ruby (ABI 8) — the same recipe rake-compiler-dock 1.13.0.rc2 used
+# for preview2, now pointed at the released 4.1.0 tarball.
 #
-# Images are pushed to ghcr.io/arrolio/ruby-dock:<platform>-4.1.0-preview2
+# Images are pushed to ghcr.io/arrolio/ruby-dock:<platform>-4.1.0
 # and pulled by gem-build.yml / release.yml through RCD_IMAGE.
 
 on:
@@ -54,14 +54,14 @@ jobs:
             --build-arg BASE_IMAGE=rbsys/${{ matrix.platform }}:docker-rake-compiler-dock-1.13 \
             --build-arg DOCK_PLATFORM=${{ matrix.platform }} \
             --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
-            -t "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0-preview2" \
+            -t "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0" \
             .github/dock
 
       - name: Verify image
         run: |
-          docker run --rm "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0-preview2" bash -c '
+          docker run --rm "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0" bash -c '
             set -e
-            ls -d /usr/local/rake-compiler/ruby/*/ruby-4.1.0-preview2
+            ls -d /usr/local/rake-compiler/ruby/*/ruby-4.1.0
             grep -E "rbconfig-[^ ]*-4\.1\.0" /usr/local/rake-compiler/config.yml
           '
 
@@ -70,4 +70,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0-preview2"
+          docker push "ghcr.io/arrolio/ruby-dock:${{ matrix.platform }}-4.1.0"
