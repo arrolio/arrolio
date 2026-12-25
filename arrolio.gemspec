@@ -54,7 +54,7 @@ Gem::Specification.new do |spec|
   spec.extensions = ['ext/arrolio_native/extconf.rb']
 
   spec.add_dependency 'eikogram-pdf', '~> 0.8', '>= 0.8.15'
-  spec.add_dependency 'fontisan', '~> 0.4', '>= 0.4.65'
+  spec.add_dependency 'fontisan', '~> 0.4', '>= 0.4.66'
   spec.add_dependency 'fontist', '~> 3.0'
   spec.add_dependency 'mml', '~> 2.4', '>= 2.4.20'
   spec.add_dependency 'nokogiri', '~> 1.19'
