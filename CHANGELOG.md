@@ -21,12 +21,17 @@ All notable changes to the arrolio gem will be documented in this file.
   loads 3.5 s → 0.7 s). Concurrent Fontisan parsing still collapses on
   `BinData::Struct`'s per-instance singleton methods (fontist/fontisan#484);
   the shared system font index neutralises it for the scan path.
-* **Ruby 4.1.0 final**: the cross-gem dock images now build the released
-  Ruby 4.1.0 (previously 4.1.0-preview2; the two cross-build patches apply
-  unchanged, plus a musl `file.c` stdint patch for Ruby 4.1.0's statx path
-  and a 4.1 rbconfig sanity check). The suite passes on 4.1.0 final with
-  the two Fontisan-in-a-worker examples gated pending fontist/fontisan#485
-  (Ruby 4.1 forbids BinData's lazy `class_eval` on a main-Ractor class).
+* **Ruby 4.1.0 final**: the suite passes on 4.1.0 final (the pure-Ruby
+  pipeline in workers, `Arrolio::Parallel` and the Fontist resolver
+  included); the two Fontisan-in-a-worker examples are gated on 4.1 pending
+  fontist/fontisan#485 (Ruby 4.1 forbids the lazy `class_eval` BinData
+  performs on a main-Ractor class). Dock images for the released Ruby 4.1.0
+  are built (`ghcr.io/arrolio/ruby-dock:<platform>-4.1.0`; the cross-build
+  patches apply unchanged plus a musl `file.c` stdint patch), but the 4.1
+  payload keeps the 4.1.0-preview2 cross-ruby until `ruby/setup-ruby` can
+  install 4.1.0 in CI: a final-built binary does not load on preview2, while
+  the preview2-built payload loads and passes the installed-gem smoke on
+  4.1.0 final.
 
 ### Changed — 2026-12-25 (Ractor-safe dependency floors; eikogram-pdf)
 
