@@ -34,7 +34,17 @@ RSpec.describe Arrolio::Parallel do
       expect(Arrolio::Logger.level_name).to eq(:warn)
     end
 
-    it 'fails the whole call with WorkerError carrying the job index and the worker exception' do
+    it 'propagates the job exception itself when running sequentially' do
+      expect do
+        described_class.map([:ok, :bad], workers: 1) do |item|
+          raise ArgumentError, 'bad job' if item == :bad
+
+          item
+        end
+      end.to raise_error(ArgumentError, 'bad job')
+    end
+
+    it 'fails the whole call with WorkerError carrying the job index and the worker exception', :parallel do
       error = begin
         described_class.map([:ok, :bad, :ok], workers: 2) do |item|
           raise ArgumentError, 'bad job' if item == :bad
@@ -90,7 +100,7 @@ RSpec.describe Arrolio::Parallel do
       expect(pages.first).to include('<html')
     end
 
-    it 'surfaces a failing document as WorkerError with its index and the engine error', :native do
+    it 'surfaces a failing document as WorkerError with its index and the engine error', :native, :parallel do
       error = begin
         described_class.render_pdfs([xml, '<not-xml', xml], flavor, workers: 3)
       rescue described_class::WorkerError => e
