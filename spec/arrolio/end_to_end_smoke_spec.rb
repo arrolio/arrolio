@@ -29,7 +29,7 @@ RSpec.describe 'Arrolio end-to-end smoke', :e2e do
     io = StringIO.new
     Arrolio::Renderer::Pdf.new.render(pages, io: io)
 
-    reopened = Pdfrb::Document.new(io: StringIO.new(io.string))
+    reopened = Eikogram::Pdf::Document.new(io: StringIO.new(io.string))
     expect(reopened.pages.count).to eq(1)
   end
 end

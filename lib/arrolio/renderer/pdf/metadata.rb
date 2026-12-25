@@ -3,7 +3,7 @@
 module Arrolio
   module Renderer
     class Pdf
-      # Extracted concern: Pdfrb coupling points kept out of the
+      # Extracted concern: Eikogram::Pdf coupling points kept out of the
       # emission path.
       module Metadata
         def apply_metadata(metadata)
@@ -13,7 +13,7 @@ module Arrolio
           info.value[:Title] = metadata[:title] if metadata[:title]
           info.value[:Author] = metadata[:author] if metadata[:author]
           info.value[:Creator] = 'Arrolio (Ruby)'
-          info.value[:Producer] = 'Arrolio + Pdfrb'
+          info.value[:Producer] = 'Arrolio + eikogram-pdf'
         end
 
         # Emit an XMP metadata packet (RDF/XML) as a stream on the
@@ -23,11 +23,11 @@ module Arrolio
           xmp = XmpBuilder.new(metadata).build
           stream = @document.add(
             { Type: :Metadata, Subtype: :XML, Length: xmp.bytesize },
-            type: Pdfrb::Model::Cos::Stream
+            type: Eikogram::Pdf::Model::Cos::Stream
           )
           stream.stream = xmp
           @document.catalog.value[:Metadata] =
-            Pdfrb::Model::Reference.new(stream.oid, stream.gen)
+            Eikogram::Pdf::Model::Reference.new(stream.oid, stream.gen)
         rescue StandardError => e
           Arrolio::Logger.warn "XMP attach failed: #{e.class}: #{e.message[0, 80]}"
         end
@@ -36,10 +36,10 @@ module Arrolio
           entries = context.heading_entries
           return unless entries&.any?
 
-          pdfrb_pages = @document.pages.to_a
+          pages = @document.pages.to_a
           ob = OutlineBuilder.new(document: @document,
                                   entries: entries,
-                                  pdfrb_pages: pdfrb_pages)
+                                  pages: pages)
           result = ob.build
           Arrolio::Logger.debug "outline build returned: #{result.class}"
         rescue StandardError => e

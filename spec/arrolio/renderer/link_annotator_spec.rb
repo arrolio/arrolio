@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Arrolio::Renderer::LinkAnnotator do
-  let(:document) { Pdfrb::Document.new }
+  let(:document) { Eikogram::Pdf::Document.new }
   let(:annotator) { described_class.new(document) }
 
   describe '#record_link' do

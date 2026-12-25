@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Arrolio::Renderer::AccessibilityTagger do
-  let(:document) { Pdfrb::Document.new }
+  let(:document) { Eikogram::Pdf::Document.new }
   let(:tagger) { described_class.new(document) }
 
   describe '#alt_property' do

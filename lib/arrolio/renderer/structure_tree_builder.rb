@@ -73,10 +73,10 @@ module Arrolio
         root = @document.add(
           { Type: :StructTreeRoot,
             K: struct_elements.map { |ref| ref_for(ref) } },
-          type: Pdfrb::Model::Cos::Dictionary
+          type: Eikogram::Pdf::Model::Cos::Dictionary
         )
         @document.catalog.value[:StructTreeRoot] =
-          Pdfrb::Model::Reference.new(root.oid, root.gen)
+          Eikogram::Pdf::Model::Reference.new(root.oid, root.gen)
         root
       end
 
@@ -106,11 +106,11 @@ module Arrolio
           MCID: entry.mcid
         }
         dict[:Alt] = entry.alt if entry.alt && !entry.alt.empty?
-        @document.add(dict, type: Pdfrb::Model::Cos::Dictionary)
+        @document.add(dict, type: Eikogram::Pdf::Model::Cos::Dictionary)
       end
 
       def ref_for(obj)
-        Pdfrb::Model::Reference.new(obj.oid, obj.gen)
+        Eikogram::Pdf::Model::Reference.new(obj.oid, obj.gen)
       end
     end
   end

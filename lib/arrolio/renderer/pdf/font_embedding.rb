@@ -3,7 +3,7 @@
 module Arrolio
   module Renderer
     class Pdf
-      # Extracted concern: Pdfrb coupling points kept out of the
+      # Extracted concern: Eikogram::Pdf coupling points kept out of the
       # emission path.
       module FontEmbedding
         # Pre-scan all pages, collect codepoints per font family,
@@ -37,16 +37,9 @@ module Arrolio
         end
 
         def attach_to_resources(font_name, ref)
-          catalog = @document.catalog
-          res = catalog.value[:Resources]
-          Arrolio::Logger.debug "attach_to_resources: Resources=#{res.class}"
-          unless res.is_a?(Hash) && res[:Font].is_a?(Hash)
-            catalog.value[:Resources] = { Font: {} }
-          end
-          font_hash = catalog.value[:Resources][:Font]
-          key = (format('EF%d', (font_hash.length + 1))).to_sym
-          font_hash[key] = ref
           @embedded_resource_keys ||= {}
+          key = (format('EF%d', (@embedded_resource_keys.length + 1))).to_sym
+          @document.pages.attach_resource(:Font, key, ref)
           @embedded_resource_keys[font_name] = key
         end
 

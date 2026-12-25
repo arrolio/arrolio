@@ -5,7 +5,7 @@ module Arrolio
     # Configuration for PDF digital signatures. Carries the keystore
     # path, password, and certification level. The renderer applies
     # the signature as a post-processing step using an external
-    # signing tool (or a future Pdfrb signing API).
+    # signing tool (or a future Eikogram::Pdf signing API).
     #
     # Certification levels (PDF 1.7 §12.8.2.2):
     # +:no_changes+ — no changes permitted after signing.

@@ -76,8 +76,6 @@ module Arrolio
       end
 
       def extract(math_node)
-        Context.require_main_ractor!('MathML extraction in MathML::InlineRunExtractor',
-                                     reason: 'it uses Mml, which cannot run in a non-main Ractor')
         runs = []
         walk(math_node, runs, baseline: default_baseline, scale: 1.0,
                               style_id: base_style)
@@ -87,8 +85,6 @@ module Arrolio
       # Parse +xml_string+ as MathML and extract the runs. Returns
       # an empty Array if parsing fails.
       def self.extract_from_xml(xml_string, base_style: :math)
-        Context.require_main_ractor!('MathML extraction in MathML::InlineRunExtractor',
-                                     reason: 'it uses Mml, which cannot run in a non-main Ractor')
         return [] if xml_string.nil? || xml_string.to_s.empty?
 
         parsed = ::Mml.parse(xml_string.to_s, version: 3)

@@ -39,11 +39,11 @@ module Arrolio
         @page_size[1]
       end
 
-      def each_box(&block)
+      def each_box(&)
         return enum_for(:each_box) unless block_given?
 
-        @static_regions.each_value { |r| r.placed_boxes.each(&block) }
-        @regions.each_value { |r| r.placed_boxes.each(&block) }
+        @static_regions.each_value { |r| r.placed_boxes.each(&) }
+        @regions.each_value { |r| r.placed_boxes.each(&) }
       end
 
       def ==(other)

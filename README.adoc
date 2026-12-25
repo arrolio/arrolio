@@ -1,7 +1,11 @@
 = Arrolio
 
 FOP-like paged layout engine for Ruby. Renders to PDF via the sibling
-https://github.com/claricle/pdfrb[pdfrb] gem.
+https://github.com/eikogram/eikogram-pdf-ruby[eikogram-pdf] gem (`Eikogram::Pdf`).
+
+Requires Ruby >= 3.4 and Ractor-safe dependency floors: eikogram-pdf >= 0.8.15,
+fontisan >= 0.4.64, fontist ~> 3.0, mml >= 2.4.20, parsanol >= 1.8.21.2,
+rexml >= 3.4.5.
 
 == What this is
 
@@ -11,7 +15,7 @@ Arrolio is the middle layer of a three-library stack:
 |===
 | Library | Owns | Depends on
 
-| `pdfrb`
+| `eikogram-pdf`
 | Pure-Ruby PDF library (bytes ↔ model; streams, fonts, xref, encryption)
 | —
 
@@ -19,7 +23,7 @@ Arrolio is the middle layer of a three-library stack:
 | FOP-like paged layout: page templates, threaded flows, Knuth-Plass
   line/page breaking, tables, lists, SVG, page-model selection,
   running headers/footers
-| `pdfrb`
+| `eikogram-pdf`
 
 | `loom` (separate gem, not yet built)
 | Multi-target layout compiler. Compiles a higher-level DSL to
@@ -36,7 +40,7 @@ other paged formats).
 * *Content + LayoutSpec → Arrolio::Engine::Paged → Output::Page[]*
   (the layout pass).
 * *Output::Page[] → Arrolio::Renderer::Pdf → bytes*
-  (the render pass; uses Pdfrb internally).
+  (the render pass; uses Eikogram::Pdf internally).
 
 == Quick start
 
@@ -74,7 +78,7 @@ end
 
 == Native engine
 
-Precompiled native gems (Ruby 3.2–4.1 on Linux x86_64/aarch64, macOS
+Precompiled native gems (Ruby 3.4–4.1 on Linux x86_64/aarch64, macOS
 arm64/x86_64 and Windows mingw ucrt x64/arm64) bundle the Rust engine as
 `arrolio_native`. The typed Ruby API is `Arrolio::Native`:
 
@@ -121,14 +125,39 @@ widths = Arrolio::Parallel.map(strings) do |text|
 end
 ----
 
-A `map` block may capture only shareable outer values (Ruby 3.2–4.0 reject
+A `map` block may capture only shareable outer values (Ruby 3.4 rejects
 any outer local variable, Ruby 4.1+ shares shareable ones and rejects
-unshareable ones) and may call only worker-safe API: the native engine, AFM metrics, `LayoutSpec`
-and `Style` loading, and the PSM/PPS model languages. The pure-Ruby
-pipeline's XML conversion (REXML), PDF rendering (Pdfrb), TTF metrics
-(Fontisan), MathML (Mml) and Fontist resolution raise
-`Arrolio::RactorContractError` inside a job because those libraries keep
-module-level state; run them on the main Ractor. Without usable Ractors (JRuby,
+unshareable ones). Everything in the gem runs in a job on the current
+dependency floors: the native engine, AFM and TTF metrics, `LayoutSpec`
+and `Style` loading, the PSM/PPS model languages, MathML, and the whole
+pure-Ruby pipeline —
+
+[source,ruby]
+----
+flavor_dir = "/path/to/flavor" # a frozen String is shareable
+pdfs = Arrolio::Parallel.map(xmls, workers: 4) do |xml|
+  io = StringIO.new
+  Arrolio::ConfigDrivenPipeline.render(xml, io: io, flavor_dir: flavor_dir)
+  io.string
+end
+----
+
+Two contracts stay main-Ractor only: registering global content
+(`Arrolio::Global.register`, `Arrolio::Flavor::Registry.register`) and
+installing fonts. Fontist lookups (step 3 of the font resolution chain,
+active when the consumer has `require "fontist"`) work from a worker once
+the application's boot phase published the installed-font state:
+
+[source,ruby]
+----
+require "fontist"
+Fontist.publish_ractor_state!({ "Source Serif Pro" => nil }) # installs, then publishes
+pdfs = Arrolio::Parallel.map(xmls, workers: 4) { |xml| render(xml) } # Fontist lookups OK
+----
+
+Without that boot phase a worker's Fontist lookup raises
+`Arrolio::RactorContractError` instead of silently resolving nothing.
+Without usable Ractors (JRuby,
 TruffleRuby, Windows, Ruby 3.3 — whose `Ractor.select` deadlocks after a
 worker failure) or with `workers: 1` the jobs run sequentially with the same
 results.
@@ -137,7 +166,7 @@ results.
 
 Arrolio deliberately does *not* own:
 
-* *PDF byte format* — that's Pdfrb's job.
+* *PDF byte format* — that's eikogram-pdf's job.
 * *DSL authoring* (YAML, FO XML, etc.) — that's Loom's job.
 * *Multi-target compilation* (CSS / XSL-FO / IDML) — Loom.
 * *The semantic content model* — that's
@@ -148,8 +177,8 @@ Arrolio deliberately does *not* own:
 == Status
 
 Pre-1.0. The skeleton lands first; modules port incrementally from
-`Pdfrb::Layout::*` (which will eventually be removed from Pdfrb once
-Arrolio is stable).
+the layout code that still lives in eikogram-pdf (which will eventually
+be removed there once Arrolio is stable).
 
 == License
 

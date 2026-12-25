@@ -9,6 +9,8 @@ module Arrolio
   # resolve font family names referenced by layout styles to actual
   # TTF files on disk.
   class FontScanner
+    INDEX_KEY = :font_scanner_index
+
     FONT_DIRECTORIES = Ractor.make_shareable([
       File.expand_path('~/.fontist/fonts'),
       '/Library/Fonts',
@@ -16,29 +18,49 @@ module Arrolio
       File.expand_path('~/Library/Fonts')
     ])
 
-    attr_reader :index
-
     def initialize(directories = FONT_DIRECTORIES)
       @directories = directories
       @index = nil
     end
 
-    def resolve(font_name)
+    # The family-name → path index, built on first use.
+    def index
       build_index unless @index
-      @index[font_name.to_s]
-    end
-
-    def build_index
-      Context.require_main_ractor!('Font scanning in FontScanner',
-                                   reason: 'it uses Fontisan, which cannot run in a non-main Ractor')
-      @index = {}
-      @directories.each do |dir|
-        scan_directory(dir)
-      end
       @index
     end
 
+    def resolve(font_name)
+      index[font_name.to_s]
+    end
+
+    def build_index
+      @index = if @directories == FONT_DIRECTORIES
+                 shared_index
+               else
+                 scan_directories
+               end
+    end
+
     private
+
+    # The system font index is host-level read-only content: the main
+    # Ractor scans once and publishes a deep-frozen shareable snapshot
+    # through Global; every other Ractor reads that snapshot instead of
+    # scanning (Fontisan parsing inside concurrent workers is several
+    # times slower per worker, and the result is the same host state).
+    # A worker that runs before the main Ractor ever scanned falls back
+    # to its own private scan.
+    def shared_index
+      Arrolio::Global.load(INDEX_KEY) { Ractor.make_shareable(scan_directories) }
+    rescue Arrolio::RactorContractError
+      scan_directories
+    end
+
+    def scan_directories
+      @index = {}
+      @directories.each { |dir| scan_directory(dir) }
+      @index
+    end
 
     def scan_directory(dir)
       Dir.glob(File.join(dir, '**', '*.ttf')).each do |path|

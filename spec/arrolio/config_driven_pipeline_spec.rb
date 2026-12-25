@@ -33,7 +33,7 @@ RSpec.describe Arrolio::ConfigDrivenPipeline do
     io = StringIO.new
     described_class.render(minimal_xml, io: io, flavor_dir: flavor_dir)
     expect(io.string).to start_with('%PDF-')
-    reopened = Pdfrb::Document.new(io: StringIO.new(io.string))
+    reopened = Eikogram::Pdf::Document.new(io: StringIO.new(io.string))
     expect(reopened.pages.count).to be >= 1
   end
 

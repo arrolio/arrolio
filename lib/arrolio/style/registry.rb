@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'set'
 
 module Arrolio
   module Style

@@ -19,14 +19,18 @@ module Arrolio
   #     Arrolio::Native.layout_json(xml, MY_FLAVOR) # constants/method calls only
   #   end
   #
-  # A job block may only call worker-safe API (Arrolio::Native, AFM
-  # metrics, LayoutSpec/Style loading, PSM/PPS/ModelLanguage parse+print)
-  # and must respect Ruby's isolation rule for the outer values it captures:
-  # Ruby 3.2-4.0 reject any outer local variable (ArgumentError), Ruby 4.1+
-  # shares shareable captures and rejects unshareable ones
-  # (Ractor::IsolationError). XML→Content conversion (REXML), PDF rendering
-  # (Pdfrb), TTF metrics (Fontisan), MathML (Mml) and Fontist keep raising
-  # RactorContractError inside a job.
+  # A job block may only call worker-safe API — on the current dependency
+  # floors that is the whole gem: Arrolio::Native, the pure-Ruby pipeline
+  # (ConfigDrivenPipeline: REXML adapter, Eikogram::Pdf renderer, Fontisan
+  # metrics and embedding, Mml MathML), AFM metrics, LayoutSpec/Style
+  # loading and PSM/PPS/ModelLanguage parse+print. Two contracts remain:
+  # registration APIs (Global.register/reset!, Flavor::Registry.register/
+  # reset!) are main-Ractor only, and Fontist lookups need the application's
+  # boot phase (Fontist.publish_ractor_state! in the main Ractor) — a worker
+  # without it gets RactorContractError. The block must respect Ruby's
+  # isolation rule for the outer values it captures: Ruby 3.4 rejects any
+  # outer local variable (ArgumentError), Ruby 4.1+ shares shareable captures
+  # and rejects unshareable ones (Ractor::IsolationError).
   #
   # Without usable Ractors (JRuby, TruffleRuby, Windows, Ruby 3.3) or with
   # +workers: 1+ the jobs run sequentially with identical results and error
@@ -34,7 +38,7 @@ module Arrolio
   #
   # Implementation note: one Ractor per job (not a long-lived worker pool) —
   # `Ractor.select` over one-shot Ractors is the only messaging pattern that
-  # behaves the same on Ruby 3.2 through 4.1 (Ractor::Port is 4.0+ and
+  # behaves the same on Ruby 3.4 through 4.1 (Ractor::Port is 4.0+ and
   # loop-shaped workers intermittently deadlock on 3.3). Ruby 3.3 is excluded
   # altogether: `Ractor.select` deadlocks there once a worker has died with
   # an exception (verified on 3.3.14), which would hang every failing call.

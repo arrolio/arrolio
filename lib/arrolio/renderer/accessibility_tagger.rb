@@ -24,14 +24,14 @@ module Arrolio
       end
 
       # Builds a property list dictionary for an image's alt text.
-      # Returns a Pdfrb reference to the dictionary, or nil if no
+      # Returns an Eikogram::Pdf reference to the dictionary, or nil if no
       # alt text is provided.
       def alt_property(alt_text)
         return nil if alt_text.nil? || alt_text.to_s.empty?
 
         @document.add(
           { Alt: alt_text.to_s },
-          type: Pdfrb::Model::Cos::Dictionary
+          type: Eikogram::Pdf::Model::Cos::Dictionary
         )
       end
 
@@ -43,7 +43,7 @@ module Arrolio
 
         @document.add(
           { ActualText: text.to_s },
-          type: Pdfrb::Model::Cos::Dictionary
+          type: Eikogram::Pdf::Model::Cos::Dictionary
         )
       end
 
@@ -55,7 +55,7 @@ module Arrolio
         props[:ActualText] = actual_text.to_s if actual_text && !actual_text.to_s.empty?
         return nil if props.empty?
 
-        @document.add(props, type: Pdfrb::Model::Cos::Dictionary)
+        @document.add(props, type: Eikogram::Pdf::Model::Cos::Dictionary)
       end
 
       # Next unique marked-content sequence number. Used by the

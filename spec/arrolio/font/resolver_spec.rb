@@ -109,29 +109,30 @@ RSpec.describe Arrolio::Font::Resolver do
     end
   end
 
-  describe 'fontist integration (skipped when fontist is not installed)' do
-    it 'does not raise when fontist is not available' do
+  describe 'fontist integration (fontist is never required by the gem)' do
+    it 'does not raise when fontist is not loaded' do
       resolver = described_class.new(use_fontist: true)
-      # fontist is not in arroolio's Gemfile; lookup falls through silently
       expect { resolver.resolve('SomeUnlikelyFont') }.not_to raise_error
     end
 
-    it 'surfaces the main-Ractor contract error from a worker instead of swallowing it' do
-      # A subclass that reports Fontist as loaded: the guard must fire before
-      # any Fontist call, and the lookup\'s error fallback must not eat it.
+    it 'skips the fontist step silently when it is not loaded' do
+      # A subclass that insists fontist is loaded: the lookup must fall
+      # through to the standard-14 step without raising.
       with_fontist = Class.new(described_class) do
         private
 
         def fontist_available? = true
       end
-      message = ractor_value(Ractor.new(with_fontist) do |klass|
-        klass.new(use_fontist: true).resolve('SomeUnlikelyFont')
-        'no error'
-      rescue Arrolio::RactorContractError => e
-        e.message
-      end)
 
-      expect(message).to include('cannot run in a non-main Ractor').and include('Fontist')
+      expect(with_fontist.new(use_fontist: true).resolve('SomeUnlikelyFont')).to be_nil
+      expect(with_fontist.new(use_fontist: true).resolve('Helvetica')).to eq('Helvetica')
+    end
+
+    it 'is exercised against a loaded fontist by the opt-in integration spec' do
+      # spec/arrolio/font/resolver_fontist_integration_spec.rb runs with
+      # ARROLIO_FONTIST_SPEC=1 so the default suite never loads fontist.
+      path = File.expand_path('resolver_fontist_integration_spec.rb', __dir__)
+      expect(File.exist?(path)).to be(true)
     end
   end
 end

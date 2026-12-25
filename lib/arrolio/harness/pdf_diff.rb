@@ -70,7 +70,7 @@ module Arrolio
         if pdftotext_available?
           pages_via_pdftotext(path)
         else
-          pages_via_pdfrb(path)
+          pages_via_document(path)
         end
       end
 
@@ -85,11 +85,11 @@ module Arrolio
         []
       end
 
-      def pages_via_pdfrb(path)
+      def pages_via_document(path)
         require 'stringio'
         bytes = File.binread(path)
-        doc = Pdfrb::Document.new(io: StringIO.new(bytes))
-        Pdfrb::Task::ExtractText.call(doc)
+        doc = Eikogram::Pdf::Document.new(io: StringIO.new(bytes))
+        Eikogram::Pdf::Task::ExtractText.call(doc)
       rescue StandardError => e
         Arrolio::Logger.warn "PdfDiff: failed to read #{path}: #{e.class}: #{e.message}"
         []

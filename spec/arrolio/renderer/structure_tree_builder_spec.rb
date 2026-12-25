@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Arrolio::Renderer::StructureTreeBuilder do
-  let(:document) { Pdfrb::Document.new }
+  let(:document) { Eikogram::Pdf::Document.new }
   let(:builder) { described_class.new(document) }
 
   describe '#record' do
