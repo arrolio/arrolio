@@ -4,6 +4,19 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added — 2026-12-25 (parallel fan-out over Ractors)
+
+* `Arrolio::Parallel` (`lib/arrolio/parallel.rb`): `render`, `render_pdfs`
+  and `layout_jsons` run one `Arrolio::Native` engine method over many
+  documents, and `map` runs a self-contained block over any items, on up to
+  `workers:` Ractors (default: one per processor). Each job owns a fresh
+  `Arrolio::Context` while read-only content is shared; results come back in
+  input order; a failing job raises `Arrolio::Parallel::WorkerError` with the
+  job `index` and the worker's exception as `cause`. Without Ractors
+  (JRuby, TruffleRuby, Windows) or with `workers: 1` the jobs run
+  sequentially. The pure-Ruby pipeline's REXML/Pdfrb/Fontisan/Mml/Fontist
+  steps stay main-Ractor-only (`RactorContractError`), as before.
+
 ### Changed — 2026-12-19 (PSM/PPS model languages parse through PARG)
 
 * `Arrolio::ModelLanguage::Parser` now parses through the sealed PARG

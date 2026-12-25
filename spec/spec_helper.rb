@@ -17,4 +17,13 @@ RSpec.configure do |config|
   config.expect_with :rspec do |c|
     c.syntax = :expect
   end
+
+  # :parallel examples need working Ractors; :native examples need the
+  # compiled extension (the source gem and JRuby/TruffleRuby run without it).
+  config.before(:each, :parallel) do
+    skip 'Ractors unavailable here' unless Arrolio::Parallel.parallel_available?
+  end
+  config.before(:each, :native) do
+    skip 'native extension unavailable' unless Arrolio::Native.available?
+  end
 end

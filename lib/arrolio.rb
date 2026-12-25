@@ -59,6 +59,7 @@ module Arrolio
   autoload :Composer, 'arrolio/composer'
   autoload :MathML, 'arrolio/math_ml'
   autoload :Native, 'arrolio/native'
+  autoload :Parallel, 'arrolio/parallel'
 end
 
 # Resolve the autoload tree and native extension on the Ractor that requires
