@@ -256,7 +256,11 @@ jobs:
       # binary"). The images add the 4.1.0 final cross-ruby; see .github/dock
       # and .github/workflows/dock-image.yml. RUBY_CC_VERSION is passed
       # directly because rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
-      # whose resolver map predates 4.1.
+      # whose resolver map predates 4.1. rake-compiler-dock#224 tracks the
+      # stable 1.13.0 release with Ruby 4.1.0 (rake-compiler-dock#222,
+      # PR #226 — waiting on the Docker Hub ruby:4.1 images and the Alpine
+      # build); once it ships, drop the overlay and point at the official
+      # docker-rake-compiler-dock-1.13.0 image.
       - name: Log in to GitHub Container Registry
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
