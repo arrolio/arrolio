@@ -98,7 +98,7 @@ if ! grep -q 'rbconfig-.*-4\.1\.0' /usr/local/rake-compiler/config.yml; then
   echo "config.yml has no 4.1.0 entry" >&2
   exit 1
 fi
-if grep -E 'rbconfig-[^ ]*-4\.1\.0' /usr/local/rake-compiler/config.yml | grep -vq 'ruby-4\.1\.0$'; then
+if grep -E 'rbconfig-[^ ]*-4\.1\.0' /usr/local/rake-compiler/config.yml | grep -vq 'ruby-4\.1\.0/lib/ruby/'; then
   echo "config.yml still maps 4.1.0 to a non-final cross-ruby" >&2
   exit 1
 fi
