@@ -190,7 +190,7 @@ RSpec.describe 'Ractor conformance',
       XML
     end
 
-    it 'converts the XML (REXML), lays it out and renders the same PDF bytes' do
+    it 'converts the XML (REXML), lays it out and renders byte-identical PDFs' do
       main_io = StringIO.new
       Arrolio::ConfigDrivenPipeline.render(pipeline_xml, io: main_io, flavor_dir: sample_flavor_dir)
       worker_pdf = ractor_value(Ractor.new(pipeline_xml, sample_flavor_dir) do |xml, flavor_dir|
@@ -198,13 +198,39 @@ RSpec.describe 'Ractor conformance',
         Arrolio::ConfigDrivenPipeline.render(xml, io: io, flavor_dir: flavor_dir)
         io.string
       end)
-      # The XMP packet stamps the render time (CreateDate/ModifyDate); drop
-      # the two timestamps before comparing the rest of the document.
-      strip_dates = ->(pdf) { pdf.gsub(%r{<xmp:(?:CreateDate|ModifyDate)>[^<]*</xmp:(?:CreateDate|ModifyDate)>}, '') }
 
+      # The document carries no render-time stamps, so the worker's output
+      # is the main Ractor's output, byte for byte.
+      expect(worker_pdf).to eq(main_io.string)
       expect(worker_pdf).to start_with('%PDF-')
-      expect(worker_pdf.bytesize).to eq(main_io.string.bytesize)
-      expect(strip_dates.call(worker_pdf)).to eq(strip_dates.call(main_io.string))
+    end
+
+    it 'renders the same document to the same bytes on repeated renders' do
+      renders = Array.new(2) do
+        io = StringIO.new
+        Arrolio::ConfigDrivenPipeline.render(pipeline_xml, io: io, flavor_dir: sample_flavor_dir)
+        io.string
+      end
+
+      expect(renders.uniq.size).to eq(1)
+    end
+
+    it 'parses once on the main Ractor and fans the shareable Document out to workers' do
+      document = Arrolio::ConfigDrivenPipeline.new(flavor_dir: sample_flavor_dir).parse(pipeline_xml)
+      expect(Ractor.shareable?(document)).to be(true)
+
+      xml_io = StringIO.new
+      Arrolio::ConfigDrivenPipeline.render(pipeline_xml, io: xml_io, flavor_dir: sample_flavor_dir)
+
+      jobs = [[document, sample_flavor_dir]] * 3
+      pdfs = Arrolio::Parallel.map(jobs, workers: 2) do |doc, flavor_dir|
+        io = StringIO.new
+        Arrolio::ConfigDrivenPipeline.new(flavor_dir: flavor_dir).render(doc, io: io)
+        io.string
+      end
+
+      expect(pdfs.uniq.size).to eq(1)
+      expect(pdfs.first).to eq(xml_io.string)
     end
 
     it 'compiles XSL-FO through REXML' do

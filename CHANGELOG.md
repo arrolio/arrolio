@@ -4,6 +4,24 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — 2026-12-25 (deterministic output, shareable Content::Document, fontisan 0.4.65)
+
+* The XMP packet carries `xmp:CreateDate`/`xmp:ModifyDate` only when the
+  metadata provides `created_at`/`modified_at`. The renderer used to stamp
+  the current time on every render, so two renders of the same document
+  differed byte-wise; the pure-Ruby pipeline is now deterministic and a
+  worker Ractor's PDF is byte-identical to the main Ractor's.
+* `Content::Document` is deep-frozen and Ractor-shareable by construction
+  (`Ractor.make_shareable(self)` in the constructor). `ConfigDrivenPipeline#parse`
+  returns that Document; `#render`/`#layout_psm` accept it in place of XML,
+  so the main Ractor parses once and every worker lays out the same shared
+  document.
+* Floors: `fontisan >= 0.4.65` (the per-object prototype clone is gone —
+  single-threaded font scanning went 11 s → 4 s, 50 concurrent font loads
+  3.5 s → 0.7 s). Concurrent Fontisan parsing still collapses on
+  `BinData::Struct`'s per-instance singleton methods (fontist/fontisan#484);
+  the shared system font index neutralises it for the scan path.
+
 ### Changed — 2026-12-25 (Ractor-safe dependency floors; eikogram-pdf)
 
 * All floors raised to the versions that made the pure-Ruby pipeline

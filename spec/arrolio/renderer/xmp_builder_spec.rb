@@ -39,6 +39,20 @@ RSpec.describe Arrolio::Renderer::XmpBuilder do
       expect(result).not_to include('<dc:title>')
     end
 
+    it 'stamps no dates unless the metadata provides them (renders stay deterministic)' do
+      result = described_class.new(title: 'X').build
+      expect(result).not_to include('<xmp:CreateDate>')
+      expect(result).not_to include('<xmp:ModifyDate>')
+      expect(described_class.new(title: 'X').build).to eq(result)
+    end
+
+    it 'emits xmp:CreateDate and xmp:ModifyDate from the metadata' do
+      result = described_class.new(created_at: Time.utc(2026, 12, 25, 9, 30, 0),
+                                   modified_at: '2026-12-26T10:00:00Z').build
+      expect(result).to include('<xmp:CreateDate>2026-12-25T09:30:00+00:00</xmp:CreateDate>')
+      expect(result).to include('<xmp:ModifyDate>2026-12-26T10:00:00+00:00</xmp:ModifyDate>')
+    end
+
     it 'escapes XML special characters in values' do
       result = described_class.new(title: 'A & B < C > D').build
       expect(result).to include('A &amp; B &lt; C &gt; D')

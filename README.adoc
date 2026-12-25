@@ -4,7 +4,7 @@ FOP-like paged layout engine for Ruby. Renders to PDF via the sibling
 https://github.com/eikogram/eikogram-pdf-ruby[eikogram-pdf] gem (`Eikogram::Pdf`).
 
 Requires Ruby >= 3.4 and Ractor-safe dependency floors: eikogram-pdf >= 0.8.15,
-fontisan >= 0.4.64, fontist ~> 3.0, mml >= 2.4.20, parsanol >= 1.8.21.2,
+fontisan >= 0.4.65, fontist ~> 3.0, mml >= 2.4.20, parsanol >= 1.8.21.2,
 rexml >= 3.4.5.
 
 == What this is
@@ -138,6 +138,22 @@ flavor_dir = "/path/to/flavor" # a frozen String is shareable
 pdfs = Arrolio::Parallel.map(xmls, workers: 4) do |xml|
   io = StringIO.new
   Arrolio::ConfigDrivenPipeline.render(xml, io: io, flavor_dir: flavor_dir)
+  io.string
+end
+----
+
+The XML parse can be done once on the main Ractor and shared: a
+`Content::Document` is deep-frozen and Ractor-shareable by construction,
+and `#render`/`#layout_psm` accept it in place of XML. Rendering is
+deterministic — the worker's PDF is byte-identical to the main Ractor's.
+
+[source,ruby]
+----
+pipeline = Arrolio::ConfigDrivenPipeline.new(flavor_dir: flavor_dir)
+document = pipeline.parse(xml)                      # main Ractor parses once
+pdfs = Arrolio::Parallel.map([document, document], workers: 2) do |doc|
+  io = StringIO.new
+  Arrolio::ConfigDrivenPipeline.new(flavor_dir: flavor_dir).render(doc, io: io)
   io.string
 end
 ----

@@ -49,8 +49,11 @@ module Arrolio
       @flow_rules = load_yaml('flow_rules.yml')
     end
 
-    def render(xml, io:, metadata: {})
-      pages, engine, document_metadata = layout_pages(xml, metadata: metadata)
+    # Renders +source+ — XML text, or a Content::Document already parsed by
+    # #parse (deep-frozen and shareable, so one main-Ractor parse can feed
+    # every worker Ractor of an Arrolio::Parallel fan-out).
+    def render(source, io:, metadata: {})
+      pages, engine, document_metadata = layout_pages(source, metadata: metadata)
 
       Renderer::Pdf.new.render(
         pages,
@@ -64,16 +67,26 @@ module Arrolio
     end
 
     # Runs the layout pass and returns the typed Paged Stream Model.
-    def layout_psm(xml, metadata: {})
-      _pages, engine, document_metadata = layout_pages(xml, metadata: metadata)
+    def layout_psm(source, metadata: {})
+      _pages, engine, document_metadata = layout_pages(source, metadata: metadata)
       engine.to_psm(document: psm_document_info(document_metadata))
+    end
+
+    # XML → Content::Document under this pipeline's adapter rules. The
+    # document is shareable: parse once on the main Ractor, then hand it to
+    # workers (#render/#layout_psm accept it in place of XML).
+    def parse(xml)
+      adapter.convert(xml)
     end
 
     private
 
-    def layout_pages(xml, metadata: {})
-      adapter = GenericAdapter.new(rules: @adapter_rules, layout_spec: @layout_spec)
-      document = adapter.convert(xml)
+    def adapter
+      GenericAdapter.new(rules: @adapter_rules, layout_spec: @layout_spec)
+    end
+
+    def layout_pages(source, metadata: {})
+      document = source.is_a?(Content::Document) ? source : adapter.convert(source)
       document_metadata = document.metadata.merge(metadata.transform_keys(&:to_sym))
       register_fonts
 
