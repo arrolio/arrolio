@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the Ruby 4.1.0-preview2 cross-ruby (RUBY_ABI_VERSION 8) inside the
-# rbsys rake-compiler-dock 1.13 image (which shipped only preview1, ABI 7).
+# Build the Ruby 4.1.0 final cross-ruby (RUBY_ABI_VERSION 8) inside the
+# rbsys rake-compiler-dock 1.13 image (which shipped only the 4.1.0-preview1
+# cross-ruby, ABI 7).
 #
 # Follows rake-compiler-dock 1.13.0.rc2's Dockerfile.mri.erb: the same
 # per-platform host triple, compiler flags and post-processing steps, using
@@ -40,13 +41,13 @@ export MAKE='make V=1'
 
 bash -c "
   rbenv shell 4.1.0-preview1 &&
-  rake-compiler cross-ruby VERSION=4.1.0-preview2 HOST=${target} &&
+  rake-compiler cross-ruby VERSION=4.1.0 HOST=${target} &&
   rm -rf ~/.rake-compiler/builds ~/.rake-compiler/sources
 "
 
 # Post-processing from rake-compiler-dock 1.13.0.rc2's Dockerfile.mri.erb,
-# scoped to the new 4.1.0-preview2 cross-ruby.
-for d in /usr/local/rake-compiler/ruby/*/ruby-4.1.0-preview2; do
+# scoped to the new 4.1.0 cross-ruby.
+for d in /usr/local/rake-compiler/ruby/*/ruby-4.1.0; do
   [ -d "$d" ] || continue
 
   if [ "$kind" = linux ]; then
@@ -90,12 +91,14 @@ if [ "$platform" = arm64-darwin ] &&
     sed 's/rbconfig-[a-z0-9_]*-darwin/rbconfig-arm64-darwin/' >> /usr/local/rake-compiler/config.yml
 fi
 
-# Sanity: the config must map Ruby 4.1.0 to the preview2 cross-ruby.
+# Sanity: the config must map Ruby 4.1.0 to the final 4.1.0 cross-ruby
+# (rbconfig entries for 4.1.0 whose path is the final ruby-4.1.0 build —
+# not the base image's ruby-4.1.0-preview1).
 if ! grep -q 'rbconfig-.*-4\.1\.0' /usr/local/rake-compiler/config.yml; then
   echo "config.yml has no 4.1.0 entry" >&2
   exit 1
 fi
-if grep -E 'rbconfig-[^ ]*-4\.1\.0' /usr/local/rake-compiler/config.yml | grep -vq 'ruby-4.1.0-preview2'; then
-  echo "config.yml still maps 4.1.0 to a non-preview2 cross-ruby" >&2
+if grep -E 'rbconfig-[^ ]*-4\.1\.0' /usr/local/rake-compiler/config.yml | grep -vq 'ruby-4\.1\.0$'; then
+  echo "config.yml still maps 4.1.0 to a non-final cross-ruby" >&2
   exit 1
 fi
