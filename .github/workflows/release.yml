@@ -251,12 +251,12 @@ jobs:
 
       # Ruby 4.1 platform gems use our ghcr.io/arrolio/ruby-dock images:
       # rbsys/*:docker-rake-compiler-dock-1.13 was built from the Ruby
-      # 4.1.0-preview1 cross-ruby (RUBY_ABI_VERSION 7), while the current
-      # Ruby 4.1.0-preview2 is ABI 8 (binaries fail with "incompatible ABI
-      # version of binary"). The images add the preview2 cross-ruby; see
-      # .github/dock and .github/workflows/dock-image.yml. RUBY_CC_VERSION
-      # is passed directly because rb_sys 0.9.130 pins rake-compiler-dock
-      # 1.12.0, whose resolver map predates 4.1.
+      # 4.1.0-preview1 cross-ruby (RUBY_ABI_VERSION 7), while Ruby 4.1.0
+      # final is ABI 8 (binaries fail with "incompatible ABI version of
+      # binary"). The images add the 4.1.0 final cross-ruby; see .github/dock
+      # and .github/workflows/dock-image.yml. RUBY_CC_VERSION is passed
+      # directly because rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
+      # whose resolver map predates 4.1.
       - name: Log in to GitHub Container Registry
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -265,7 +265,7 @@ jobs:
       - uses: oxidize-rb/actions/cross-gem@v1.5.0
         id: cross-gem
         env:
-          RCD_IMAGE: ghcr.io/arrolio/ruby-dock:${{ matrix.ruby-platform }}-4.1.0-preview2
+          RCD_IMAGE: ghcr.io/arrolio/ruby-dock:${{ matrix.ruby-platform }}-4.1.0
           RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11"
         with:
           platform: ${{ matrix.ruby-platform }}
