@@ -3,6 +3,9 @@
 
 module Arrolio
   module Content
+    # A parsed document. Deep-frozen and Ractor-shareable by construction:
+    # the main Ractor parses XML once and hands the same Document to worker
+    # Ractors, each of which lays it out on its own Context.
     class Document
       attr_reader :metadata, :sections, :preface, :bibliography, :cover,
                   :style_id, :footnotes, :title_block, :annotations,
@@ -25,7 +28,7 @@ module Arrolio
         @title_block = title_block
         @annotations = validate_annotations(Array(annotations)).freeze
         @annotation_layers = Array(annotation_layers).freeze
-        freeze
+        Ractor.make_shareable(self)
       end
 
       def title = @metadata[:title] || @metadata['title']

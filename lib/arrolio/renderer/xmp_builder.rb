@@ -72,9 +72,12 @@ module Arrolio
           %(</rdf:Description>)
       end
 
+      # XMP dates come only from explicit metadata: stamping the render
+      # time would make otherwise identical documents differ byte-wise.
       def xmp_date(time)
-        t = time || Time.now
-        t = Time.parse(t.to_s) unless t.is_a?(Time)
+        return nil unless time
+
+        t = time.is_a?(Time) ? time : Time.parse(time.to_s)
         t.strftime('%Y-%m-%dT%H:%M:%S%:z')
       rescue StandardError
         nil
