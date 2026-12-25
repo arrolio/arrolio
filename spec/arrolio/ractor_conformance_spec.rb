@@ -267,21 +267,38 @@ RSpec.describe 'Ractor conformance',
       expect(texts).to eq(expected)
     end
 
-    it 'reads TTF metrics and embeds a subset through Fontisan' do
+    it 'reads TTF metrics through Fontisan', :parallel do
+      # Ruby 4.1 forbids the class_eval BinData::BasePrimitive#method_missing
+      # performs on first use of a primitive accessor in a worker
+      # (fontist/fontisan#485); re-enable once fontisan ships the fix.
+      skip 'fontist/fontisan#485: Fontisan in a worker on Ruby 4.1' if RUBY_VERSION.start_with?('4.1')
       ttf = Dir.glob(File.expand_path('~/.fontist/fonts/{Arial,Times New Roman}*.ttf')).first
       skip 'no fontist-managed TTF installed' unless ttf
 
       result = ractor_value(Ractor.new(ttf) do |path|
         metrics = Arrolio::FontMetrics::TrueTypeMetrics.from_file('Probe', path)
-        embedder = Arrolio::Font::Embedder.new(Eikogram::Pdf::Document.new, path,
-                                               base_font_name: 'Probe')
-        [metrics.units_per_em, metrics.advance_width('A').positive?,
-         embedder.embed([65]).class.name]
+        [metrics.units_per_em, metrics.advance_width('A').positive?]
       end)
 
       expect(result[0]).to be_positive
       expect(result[1]).to be(true)
-      expect(result[2]).to eq('Eikogram::Pdf::Model::Reference')
+    end
+
+    it 'embeds a subset through Fontisan', :parallel do
+      # Ruby 4.1 forbids the class_eval BinData::BasePrimitive#method_missing
+      # performs on first use of a primitive accessor in a worker
+      # (fontist/fontisan#485); re-enable once fontisan ships the fix.
+      skip 'fontist/fontisan#485: Fontisan subsetting in a worker on Ruby 4.1' if RUBY_VERSION.start_with?('4.1')
+      ttf = Dir.glob(File.expand_path('~/.fontist/fonts/{Arial,Times New Roman}*.ttf')).first
+      skip 'no fontist-managed TTF installed' unless ttf
+
+      ref = ractor_value(Ractor.new(ttf) do |path|
+        embedder = Arrolio::Font::Embedder.new(Eikogram::Pdf::Document.new, path,
+                                               base_font_name: 'Probe')
+        embedder.embed([65]).class.name
+      end)
+
+      expect(ref).to eq('Eikogram::Pdf::Model::Reference')
     end
 
     it 'scans a font directory through Fontisan' do

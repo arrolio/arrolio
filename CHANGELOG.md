@@ -4,7 +4,7 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
-### Changed — 2026-12-25 (deterministic output, shareable Content::Document, fontisan 0.4.65)
+### Changed — 2026-12-25 (deterministic output, shareable Content::Document, Ruby 4.1.0, fontisan 0.4.66)
 
 * The XMP packet carries `xmp:CreateDate`/`xmp:ModifyDate` only when the
   metadata provides `created_at`/`modified_at`. The renderer used to stamp
@@ -16,11 +16,17 @@ All notable changes to the arrolio gem will be documented in this file.
   returns that Document; `#render`/`#layout_psm` accept it in place of XML,
   so the main Ractor parses once and every worker lays out the same shared
   document.
-* Floors: `fontisan >= 0.4.65` (the per-object prototype clone is gone —
-  single-threaded font scanning went 11 s → 4 s, 50 concurrent font loads
-  3.5 s → 0.7 s). Concurrent Fontisan parsing still collapses on
+* Floors: `fontisan >= 0.4.66` (0.4.65 removed the per-object prototype
+  clone — single-threaded font scanning 11 s → 4 s, 50 concurrent font
+  loads 3.5 s → 0.7 s). Concurrent Fontisan parsing still collapses on
   `BinData::Struct`'s per-instance singleton methods (fontist/fontisan#484);
   the shared system font index neutralises it for the scan path.
+* **Ruby 4.1.0 final**: the cross-gem dock images now build the released
+  Ruby 4.1.0 (previously 4.1.0-preview2; the two cross-build patches apply
+  unchanged, plus a musl `file.c` stdint patch for Ruby 4.1.0's statx path
+  and a 4.1 rbconfig sanity check). The suite passes on 4.1.0 final with
+  the two Fontisan-in-a-worker examples gated pending fontist/fontisan#485
+  (Ruby 4.1 forbids BinData's lazy `class_eval` on a main-Ractor class).
 
 ### Changed — 2026-12-25 (Ractor-safe dependency floors; eikogram-pdf)
 
