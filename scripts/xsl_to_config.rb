@@ -1,13 +1,16 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require 'nokogiri'
+# XML goes through the ecosystem engines: moxml (the XML object model) over
+# the leptris adapter (the Rust XML engine) — never nokogiri.
+require 'moxml'
 require 'yaml'
 
 module XslConfigGenerator
   XSL_NS = 'http://www.w3.org/1999/XSL/Transform'
   FO_NS = 'http://www.w3.org/1999/XSL/Format'
   DEFAULT_PROFILE = File.expand_path('xsl_profiles/standoc.yml', __dir__).freeze
+  XML_ADAPTER = :leptris
 
   def self.generate(xsl_path:, output_dir:, profile: DEFAULT_PROFILE)
     Builder.new(xsl_path, output_dir, profile).generate
@@ -23,7 +26,7 @@ module XslConfigGenerator
       @profile_path = profile_path
       @stylesheet = File.basename(@xsl_path)
       @profile = YAML.safe_load_file(profile_path, aliases: true) || {}
-      @document = Nokogiri::XML(File.read(@xsl_path)) { |config| config.nonet }
+      @document = Moxml.parse(File.read(@xsl_path), adapter: XML_ADAPTER)
       @attribute_sets = extract_attribute_sets
       @variables = extract_variables
       @templates = extract_templates
@@ -324,8 +327,8 @@ module XslConfigGenerator
           'priority' => node['priority'],
           'use_attribute_sets' => node['use-attribute-sets'],
           'attributes' => attributes,
-          'output_elements' => node.css('*').select do |child|
-            child.namespace && child.namespace.href == FO_NS
+          'output_elements' => node.xpath('.//*').select do |child|
+            child.namespace_uri == FO_NS
           end.map(&:name).uniq
         }.compact
       end

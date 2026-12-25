@@ -12,7 +12,7 @@ Arrolio is the middle layer of a three-library stack for paged-media PDF generat
 
 Arrolio deliberately does NOT own: PDF byte format (eikogram-pdf), DSL authoring (Loom), multi-target compilation (Loom), the semantic content model (`metanorma-document` and friends — Arrolio defines a *contract*, not a parser), or **any flavor-specific artifact** (no OIML/ISO/IEC/BSI code, data, XSL, or YAML inside the gem).
 
-Floors (owner decision, 2026-12-25): Ruby >= 3.4, eikogram-pdf >= 0.8.15, fontisan >= 0.4.66, fontist ~> 3.0, mml >= 2.4.20 (lutaml 0.12 / moxml 0.6 underneath), parsanol >= 1.8.21.2, rexml >= 3.4.5, nokogiri ~> 1.19, rb_sys ~> 0.9.130. Every one of these floors is Ractor-safe — that is why they are floors.
+Floors (owner decision, 2026-12-25): Ruby >= 3.4, eikogram-pdf >= 0.8.15, fontisan >= 0.4.66, fontist ~> 3.0, leptris >= 1.10.12.0, mml >= 2.4.20, moxml >= 0.6.72 (lutaml 0.12 underneath), parsanol >= 1.8.21.2, rexml >= 3.4.5, rb_sys ~> 0.9.130. Every one of these floors is Ractor-safe — that is why they are floors. XML goes through moxml over the leptris adapter (the Rust XML engine) — never nokogiri (`scripts/xsl_to_config.rb` parses the XSL with `Moxml.parse(..., adapter: :leptris)`); nokogiri is not a dependency.
 
 ## The flavor-encapsulation invariant (non-negotiable)
 

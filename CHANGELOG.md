@@ -4,6 +4,17 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — 2026-12-26 (nokogiri removed: moxml over the leptris adapter)
+
+* `scripts/xsl_to_config.rb` parses the XSL stylesheet through
+  `Moxml.parse(..., adapter: :leptris)` instead of Nokogiri; the generated
+  `layout_spec.yml` / `adapter_rules.yml` / `flow_rules.yml` are
+  byte-identical to the Nokogiri output on the OIML stylesheet.
+  `nokogiri` is dropped as a dependency; `moxml >= 0.6.72` and
+  `leptris >= 1.10.12.0` are direct dependencies. (nokogiri 1.19.8 caps at
+  Ruby `< 4.1.dev`, so this was the last arrolio-owned 4.1 install
+  blocker.)
+
 ### Changed — 2026-12-25 (deterministic output, shareable Content::Document, Ruby 4.1.0, fontisan 0.4.66)
 
 * The XMP packet carries `xmp:CreateDate`/`xmp:ModifyDate` only when the
