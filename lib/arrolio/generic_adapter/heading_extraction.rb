@@ -73,7 +73,7 @@ module Arrolio
         [title, number]
       end
 
-      def walk_heading_text(element, &block)
+      def walk_heading_text(element, &)
         element.children.each do |child|
           next if child.is_a?(REXML::Element) &&
                   (XREF_ELEMENTS.include?(child.name) ||
@@ -83,7 +83,7 @@ module Arrolio
           when REXML::Text
             yield(child.value, child.parent)
           when REXML::Element
-            walk_heading_text(child, &block)
+            walk_heading_text(child, &)
           end
         end
       end

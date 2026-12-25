@@ -21,7 +21,6 @@ module Arrolio
         }.freeze
 
         def compile(xml)
-          Context.require_main_ractor!('XSL-FO compilation in Frontend::Fo')
           root = parse(xml)
           @templates = {}
           @diagnostics = []

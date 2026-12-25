@@ -55,7 +55,7 @@ module Arrolio
       end
 
       def pdf_description
-        producer = escape(@metadata[:producer] || 'Arrolio + Pdfrb')
+        producer = escape(@metadata[:producer] || 'Arrolio + eikogram-pdf')
         %(<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">) +
           %(<pdf:Producer>) + producer + %(</pdf:Producer>) +
           %(</rdf:Description>)

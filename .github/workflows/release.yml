@@ -226,7 +226,7 @@ jobs:
           supported-ruby-platforms: |
             exclude: [x64-mingw32]
           stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0, 4.1]
+            only: [3.4, 4.0, 4.1]
 
   build:
     name: Build native gems
@@ -266,7 +266,7 @@ jobs:
         id: cross-gem
         env:
           RCD_IMAGE: ghcr.io/arrolio/ruby-dock:${{ matrix.ruby-platform }}-4.1.0-preview2
-          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
+          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11"
         with:
           platform: ${{ matrix.ruby-platform }}
           # Build static libleptris for this container's target and export
@@ -290,7 +290,7 @@ jobs:
           path: pkg/*.gem
           if-no-files-found: error
 
-  # Ruby >= 3.2 (our floor) never shipped a legacy-MinGW build: the
+  # Ruby >= 3.4 (our floor) never shipped a legacy-MinGW build: the
   # newest x64-mingw32 Ruby is 3.0, which cannot run arrolio at all.
   # A native x64-mingw32 gem is therefore unbuildable; we publish a
   # lib-only platform stub so the platform matrix on RubyGems is

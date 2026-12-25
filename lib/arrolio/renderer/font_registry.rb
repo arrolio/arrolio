@@ -2,7 +2,7 @@
 
 module Arrolio
   module Renderer
-    # Maps font family names to Pdfrb resource Symbols.
+    # Maps font family names to Eikogram::Pdf resource Symbols.
     class FontRegistry
       attr_reader :document
 

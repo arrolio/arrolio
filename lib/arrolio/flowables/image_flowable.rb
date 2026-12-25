@@ -2,7 +2,7 @@
 
 module Arrolio
   module Flowables
-    # Renders a PNG / JPEG / SVG via Pdfrb's image registry. Scales
+    # Renders a PNG / JPEG / SVG via the PDF document's image registry. Scales
     # to +display_width+ while preserving aspect ratio; if
     # +display_width+ is nil, scales to fit the available width.
     #

@@ -2,7 +2,7 @@
 
 module Arrolio
   module FontMetrics
-    # Glyph-width lookup against Pdfrb's AFM data for one of the 14
+    # Glyph-width lookup against the AFM data shipped for the 14 PDF
     # PDF standard Type1 fonts.
     class AfmMetrics
       UNITS_PER_EM = 1000
@@ -10,7 +10,7 @@ module Arrolio
       # Unicode codepoint → PostScript glyph name, parsed once at load time
       # from the gem's Adobe Glyph List copy. GLOBAL READ-ONLY content: the
       # table is deep-frozen, so every Ractor reads the same shareable
-      # snapshot. (Pdfrb::Font::GlyphList fills module state on first use,
+      # snapshot. (Eikogram::Pdf::Font::GlyphList fills module state on first use,
       # which neither loads nor reads in a non-main Ractor.)
       UNICODE_GLYPH_NAMES = begin
         table = {}
@@ -34,7 +34,7 @@ module Arrolio
       end
 
       def self.for_name(name)
-        afm = Pdfrb::Font::Type1::FontMetrics.for_standard_font(name.to_s)
+        afm = Eikogram::Pdf::Font::Type1::FontMetrics.for_standard_font(name.to_s)
         return nil unless afm
 
         new(name, afm)

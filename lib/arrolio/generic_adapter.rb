@@ -102,7 +102,6 @@ module Arrolio
     end
 
     def convert(xml)
-      Context.require_main_ractor!('XML parsing in GenericAdapter#convert')
       xml = xml.read if xml.is_a?(IO) || xml.is_a?(StringIO)
       xml = xml.to_s.dup.force_encoding('UTF-8').scrub
       rexml = xml.is_a?(REXML::Document) ? xml : REXML::Document.new(xml)
@@ -587,11 +586,11 @@ module Arrolio
       parent.elements.each { |e| yield e if e.name == name }
     end
 
-    def each_element(parent, &block)
+    def each_element(parent, &)
       return enum_for(:each_element, parent) unless block_given?
       return unless parent
 
-      parent.each_element(&block)
+      parent.each_element(&)
     end
 
     def sibling_exists?(parent, name)

@@ -20,17 +20,17 @@ module Arrolio
         @pending_links << Link.new(x: x, y: y, width: width, height: height, uri: uri)
       end
 
-      # Emits collected links as /Annot entries on the given pdfrb
+      # Emits collected links as /Annot entries on the given Eikogram::Pdf
       # page. Clears the pending list after emitting.
-      def flush(pdfrb_page)
+      def flush(page)
         return if @pending_links.empty?
 
         annots = @pending_links.map { |link| build_link_annot(link) }
-        existing = pdfrb_page.value[:Annots]
+        existing = page.value[:Annots]
         if existing.is_a?(Array)
           existing.concat(annots)
         else
-          pdfrb_page.value[:Annots] = annots
+          page.value[:Annots] = annots
         end
         @pending_links.clear
       end
@@ -46,16 +46,16 @@ module Arrolio
         ]
         action = @document.add(
           { S: :URI, URI: link.uri },
-          type: Pdfrb::Model::Cos::Dictionary
+          type: Eikogram::Pdf::Model::Cos::Dictionary
         )
         annot = @document.add(
           { Type: :Annot, Subtype: :Link,
             Rect: rect,
             Border: [0, 0, 0],
-            A: Pdfrb::Model::Reference.new(action.oid, action.gen) },
-          type: Pdfrb::Model::Cos::Dictionary
+            A: Eikogram::Pdf::Model::Reference.new(action.oid, action.gen) },
+          type: Eikogram::Pdf::Model::Cos::Dictionary
         )
-        Pdfrb::Model::Reference.new(annot.oid, annot.gen)
+        Eikogram::Pdf::Model::Reference.new(annot.oid, annot.gen)
       end
     end
   end

@@ -5,14 +5,16 @@ require 'stringio'
 
 WINDOWS_PLATFORM = /mingw|mswin|windows/.match?(Gem::Platform.local.os)
 
-# Ractor conformance (#145).
+# Ractor conformance (#145, #159).
 #
 # After `require 'arrolio'` (which resolves the autoload tree on the main
 # Ractor), the public API runs inside a non-main Ractor with no setup or
 # publish step. Mutable state lives in a per-Ractor Context; read-only
 # content is frozen and shareable. Main-Ractor state never leaks into
-# workers, and main-Ractor-only dependencies (REXML, Pdfrb, Fontisan, Mml)
-# surface a RactorContractError from their entry points.
+# workers, the whole pure-Ruby pipeline (REXML adapter, Eikogram::Pdf
+# renderer, Fontisan metrics/embedding, Mml MathML) runs in a worker on the
+# current dependency floors, and the registration APIs surface a
+# RactorContractError from a worker.
 RSpec.describe 'Ractor conformance',
                if: RUBY_ENGINE == 'ruby' && defined?(Ractor) && !WINDOWS_PLATFORM do
   let(:root) { File.expand_path('../..', __dir__) }
@@ -168,30 +170,126 @@ RSpec.describe 'Ractor conformance',
     end
   end
 
-  describe 'main-Ractor-only dependencies surface a contract error' do
-    it 'raises RactorContractError for REXML-backed XML conversion' do
-      xml = Ractor.make_shareable(sample_xml)
-      message = ractor_value(Ractor.new(xml) do |doc|
-        Arrolio::GenericAdapter.new(rules: {}, layout_spec: nil).convert(doc)
-        'no error'
-      rescue Arrolio::RactorContractError => e
-        e.message
-      end)
-
-      expect(message).to include('cannot run in a non-main Ractor').and include('REXML')
+  describe 'the pure-Ruby pipeline runs inside a worker' do
+    let(:pipeline_xml) do
+      <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+          <bibdata type="standard">
+            <title language="en" type="main">Worker pipeline</title>
+            <docidentifier>TEST 1</docidentifier>
+            <edition>1</edition>
+          </bibdata>
+          <sections>
+            <clause id="c1">
+              <fmt-title depth="1"><semx element="title">Introduction</semx></fmt-title>
+              <p>Hello, world.</p>
+            </clause>
+          </sections>
+        </metanorma>
+      XML
     end
 
-    it 'raises RactorContractError for PDF rendering' do
-      message = ractor_value(Ractor.new do
-        Arrolio::Renderer::Pdf.new.render([], io: StringIO.new)
-        'no error'
-      rescue Arrolio::RactorContractError => e
-        e.message
+    it 'converts the XML (REXML), lays it out and renders the same PDF bytes' do
+      main_io = StringIO.new
+      Arrolio::ConfigDrivenPipeline.render(pipeline_xml, io: main_io, flavor_dir: sample_flavor_dir)
+      worker_pdf = ractor_value(Ractor.new(pipeline_xml, sample_flavor_dir) do |xml, flavor_dir|
+        io = StringIO.new
+        Arrolio::ConfigDrivenPipeline.render(xml, io: io, flavor_dir: flavor_dir)
+        io.string
       end)
+      # The XMP packet stamps the render time (CreateDate/ModifyDate); drop
+      # the two timestamps before comparing the rest of the document.
+      strip_dates = ->(pdf) { pdf.gsub(%r{<xmp:(?:CreateDate|ModifyDate)>[^<]*</xmp:(?:CreateDate|ModifyDate)>}, '') }
 
-      expect(message).to include('cannot run in a non-main Ractor').and include('Pdfrb')
+      expect(worker_pdf).to start_with('%PDF-')
+      expect(worker_pdf.bytesize).to eq(main_io.string.bytesize)
+      expect(strip_dates.call(worker_pdf)).to eq(strip_dates.call(main_io.string))
     end
 
+    it 'compiles XSL-FO through REXML' do
+      fo = <<~XML
+        <fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format">
+          <fo:layout-master-set>
+            <fo:simple-page-master master-name="A4" page-width="210mm" page-height="297mm">
+              <fo:region-body/>
+            </fo:simple-page-master>
+          </fo:layout-master-set>
+          <fo:page-sequence master-reference="A4">
+            <fo:flow flow-name="xsl-region-body">
+              <fo:block font-family="Times-Roman" font-size="10pt">Hello world.</fo:block>
+            </fo:flow>
+          </fo:page-sequence>
+        </fo:root>
+      XML
+      result = ractor_value(Ractor.new(fo) do |xml|
+        compiled = Arrolio::Frontend::Fo::Compiler.new.compile(xml)
+        [compiled.layout_spec.page_template(:A4).width.round(2), compiled.flowables.size]
+      end)
+
+      expect(result).to eq([595.28, 1])
+    end
+
+    it 'extracts MathML runs through Mml' do
+      math = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mn>1</mn></math>'
+      expected = Arrolio::MathML::InlineRunExtractor.extract_from_xml(math).map(&:text)
+      texts = ractor_value(Ractor.new(math) do |xml|
+        Arrolio::MathML::InlineRunExtractor.extract_from_xml(xml).map(&:text)
+      end)
+
+      expect(expected).not_to be_empty
+      expect(texts).to eq(expected)
+    end
+
+    it 'reads TTF metrics and embeds a subset through Fontisan' do
+      ttf = Dir.glob(File.expand_path('~/.fontist/fonts/{Arial,Times New Roman}*.ttf')).first
+      skip 'no fontist-managed TTF installed' unless ttf
+
+      result = ractor_value(Ractor.new(ttf) do |path|
+        metrics = Arrolio::FontMetrics::TrueTypeMetrics.from_file('Probe', path)
+        embedder = Arrolio::Font::Embedder.new(Eikogram::Pdf::Document.new, path,
+                                               base_font_name: 'Probe')
+        [metrics.units_per_em, metrics.advance_width('A').positive?,
+         embedder.embed([65]).class.name]
+      end)
+
+      expect(result[0]).to be_positive
+      expect(result[1]).to be(true)
+      expect(result[2]).to eq('Eikogram::Pdf::Model::Reference')
+    end
+
+    it 'scans a font directory through Fontisan' do
+      dir = File.expand_path('~/.fontist/fonts')
+      skip 'no fontist-managed fonts installed' unless Dir.glob(File.join(dir, '*.ttf')).any?
+
+      path = ractor_value(Ractor.new(dir) do |font_dir|
+        scanner = Arrolio::FontScanner.new([font_dir])
+        scanner.resolve(File.basename(Dir.glob(File.join(font_dir, '*.ttf')).first, '.*'))
+      end)
+
+      expect(path).to end_with('.ttf')
+    end
+
+    it 'publishes the system font index once and hands every Ractor the same shareable snapshot' do
+      Arrolio::Global.reset!
+      Arrolio::FontScanner.new.resolve('Arial') # the main Ractor scans once
+
+      index = Arrolio::Global[:font_scanner_index]
+      expect(index).to be_frozen
+      expect(Ractor.shareable?(index)).to be(true)
+
+      shared = ractor_value(Ractor.new do
+        [Arrolio::FontScanner.new.index.equal?(Arrolio::Global[:font_scanner_index]),
+         Arrolio::Global.key?(:font_scanner_index)]
+      end)
+
+      expect(shared).to eq([true, true])
+    ensure
+      Arrolio::Global.reset!
+    end
+  end
+
+  describe 'main-Ractor-only APIs surface a contract error' do
     it 'raises RactorContractError for global registrations from a worker' do
       message = ractor_value(Ractor.new do
         Arrolio::Global.register(:worker_probe, 1)

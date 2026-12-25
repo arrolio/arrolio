@@ -30,7 +30,7 @@ Gem::Specification.new do |spec|
 
   spec.homepage = 'https://github.com/arrolio/arrolio-ruby'
   spec.license = 'BSD-2-Clause'
-  spec.required_ruby_version = '>= 3.0.0'
+  spec.required_ruby_version = '>= 3.4.0'
 
   spec.metadata['homepage_uri'] = spec.homepage
   spec.metadata['source_code_uri'] = 'https://github.com/arrolio/arrolio-ruby'
@@ -53,12 +53,12 @@ Gem::Specification.new do |spec|
   # the compiled extension, the ruby-platform gem compiles it on install.
   spec.extensions = ['ext/arrolio_native/extconf.rb']
 
-  spec.add_dependency 'fontisan', '>= 0.4.45', '< 1.0'
-  spec.add_dependency 'fontist', '~> 1.0'
-  spec.add_dependency 'mml', '~> 2.4'
-  spec.add_dependency 'nokogiri'
-  spec.add_dependency 'parsanol', '~> 1.8'
-  spec.add_dependency 'pdfrb', '~> 0.7'
-  spec.add_dependency 'rb_sys', '~> 0.9.39'
-  spec.add_dependency 'rexml'
+  spec.add_dependency 'eikogram-pdf', '~> 0.8', '>= 0.8.15'
+  spec.add_dependency 'fontisan', '~> 0.4', '>= 0.4.64'
+  spec.add_dependency 'fontist', '~> 3.0'
+  spec.add_dependency 'mml', '~> 2.4', '>= 2.4.20'
+  spec.add_dependency 'nokogiri', '~> 1.19'
+  spec.add_dependency 'parsanol', '~> 1.8', '>= 1.8.21.2'
+  spec.add_dependency 'rb_sys', '~> 0.9.130'
+  spec.add_dependency 'rexml', '>= 3.4.5'
 end

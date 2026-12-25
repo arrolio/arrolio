@@ -5,7 +5,7 @@ module Arrolio
   # provides normalized RGB components for the renderer. Supports:
   # hex (#RGB, #RRGGBB), rgb(r,g,b), rgb(r%,g%,b%), named colors.
   #
-  # The renderer calls +to_render+ to get the format pdfrb expects:
+  # The renderer calls +to_render+ to get the format the PDF canvas expects:
   # +Float+ for grayscale, +[:rgb, r, g, b]+ for color.
   class Color
     attr_reader :red, :green, :blue, :alpha
@@ -74,7 +74,7 @@ module Arrolio
     end
     private_class_method :parse_named
 
-    # Returns the format pdfrb's canvas expects: +[:rgb, r, g, b]+.
+    # Returns the format the PDF canvas expects: +[:rgb, r, g, b]+.
     def to_render
       [:rgb, @red, @green, @blue]
     end

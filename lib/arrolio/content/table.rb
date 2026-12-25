@@ -68,8 +68,8 @@ module Arrolio
         freeze
       end
 
-      def each(&block)
-        @cells.each(&block)
+      def each(&)
+        @cells.each(&)
       end
 
       def length

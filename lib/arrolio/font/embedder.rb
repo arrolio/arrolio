@@ -8,8 +8,6 @@ module Arrolio
       attr_reader :document, :font_path, :base_font_name
 
       def initialize(document, font_path, base_font_name: nil)
-        Context.require_main_ractor!('Font embedding in Font::Embedder',
-                                     reason: 'it uses Fontisan, which cannot run in a non-main Ractor')
         @document = document
         @font_path = font_path
         @base_font_name = base_font_name || File.basename(font_path, '.*')
@@ -42,41 +40,41 @@ module Arrolio
         extract_subset_cmap(bytes)
         stream = @document.add(
           { Length: bytes.bytesize, Length1: bytes.bytesize },
-          type: Pdfrb::Model::Cos::Stream
+          type: Eikogram::Pdf::Model::Cos::Stream
         )
         stream.stream = bytes
-        font_file2 = Pdfrb::Model::Reference.new(stream.oid, stream.gen)
+        font_file2 = Eikogram::Pdf::Model::Reference.new(stream.oid, stream.gen)
         descriptor = @document.add(
           { Type: :FontDescriptor, FontName: @base_font_name.to_sym,
             Flags: 32, FontBBox: font_bbox, ItalicAngle: 0,
             Ascent: ascent, Descent: descent, CapHeight: cap_height,
             StemV: 80, FontFile2: font_file2 },
-          type: Pdfrb::Model::Type::FontDescriptor
+          type: Eikogram::Pdf::Model::Type::FontDescriptor
         )
         cid_font = @document.add(
           { Type: :Font, Subtype: :CIDFontType2,
             BaseFont: @base_font_name.to_sym,
             CIDSystemInfo: { Registry: 'Adobe', Ordering: 'Identity', Supplement: 0 },
             CIDToGIDMap: :Identity,
-            FontDescriptor: Pdfrb::Model::Reference.new(descriptor.oid, descriptor.gen),
+            FontDescriptor: Eikogram::Pdf::Model::Reference.new(descriptor.oid, descriptor.gen),
             W: widths_array },
-          type: Pdfrb::Model::Type::CIDFont
+          type: Eikogram::Pdf::Model::Type::CIDFont
         )
         tounicode_data = build_tounicode_stream
         tounicode = @document.add(
           { Length: tounicode_data.bytesize },
-          type: Pdfrb::Model::Cos::Stream
+          type: Eikogram::Pdf::Model::Cos::Stream
         )
         tounicode.stream = tounicode_data
         type0 = @document.add(
           { Type: :Font, Subtype: :Type0,
             BaseFont: @base_font_name.to_sym,
             Encoding: :'Identity-H',
-            DescendantFonts: [Pdfrb::Model::Reference.new(cid_font.oid, cid_font.gen)],
-            ToUnicode: Pdfrb::Model::Reference.new(tounicode.oid, tounicode.gen) },
-          type: Pdfrb::Model::Type::FontType0
+            DescendantFonts: [Eikogram::Pdf::Model::Reference.new(cid_font.oid, cid_font.gen)],
+            ToUnicode: Eikogram::Pdf::Model::Reference.new(tounicode.oid, tounicode.gen) },
+          type: Eikogram::Pdf::Model::Type::FontType0
         )
-        Pdfrb::Model::Reference.new(type0.oid, type0.gen)
+        Eikogram::Pdf::Model::Reference.new(type0.oid, type0.gen)
       end
 
       private

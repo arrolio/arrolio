@@ -18,3 +18,22 @@ jobs:
       # The tests-passed cascade uses repository-dispatch; GITHUB_TOKEN
       # cannot dispatch workflows, so pass the PAT when available.
       pat_token: ${{ secrets.ARROLIO_CI_PAT_TOKEN }}
+
+  # The default suite never loads fontist (font resolution must not depend
+  # on the host's fonts). This job loads it on purpose to pin the boot-phase
+  # contract (Fontist.publish_ractor_state! in the main Ractor, contract
+  # error in a worker without it); installed-font examples skip when the
+  # runner has no probe font.
+  fontist-integration:
+    name: Fontist-backed resolver (opt-in spec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Run the Fontist-backed resolver specs
+        run: bundle exec rspec spec/arrolio/font/resolver_fontist_integration_spec.rb
+        env:
+          ARROLIO_FONTIST_SPEC: '1'

@@ -71,8 +71,8 @@ module Arrolio
       end
 
       # Runs the block with a fresh Context (spec isolation).
-      def isolated(&block)
-        use(new, &block)
+      def isolated(&)
+        use(new, &)
       end
 
       # Resolves the gem's autoload tree and the native extension on the

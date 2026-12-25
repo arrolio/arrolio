@@ -3,7 +3,7 @@
 module Arrolio
   module Renderer
     class Pdf
-      # Extracted concern: Pdfrb coupling points kept out of the
+      # Extracted concern: Eikogram::Pdf coupling points kept out of the
       # emission path.
       module Assets
         def register_logo(path)
@@ -18,7 +18,7 @@ module Arrolio
         def register_image(path)
           return @images[path] if @images.key?(path)
 
-          resolved = resolve_image_for_pdfrb(path)
+          resolved = resolve_image_path(path)
           return nil unless resolved
 
           @images[path] = @document.images.add(resolved)
@@ -27,10 +27,10 @@ module Arrolio
           nil
         end
 
-        # Pdfrb supports JPEG, PNG, and PDF — not SVG. If +path+ is an
-        # SVG file, rasterize it to PNG via rsvg-convert and cache the
-        # result. Returns the path to a pdfrb-compatible image file.
-        def resolve_image_for_pdfrb(path)
+        # Eikogram::Pdf supports JPEG, PNG, and PDF — not SVG. If +path+ is
+        # an SVG file, rasterize it to PNG via rsvg-convert and cache the
+        # result. Returns the path to a compatible image file.
+        def resolve_image_path(path)
           return path unless path.to_s.end_with?('.svg', '.SVG')
           return path unless File.exist?(path)
 

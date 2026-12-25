@@ -4,6 +4,38 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — 2026-12-25 (Ractor-safe dependency floors; eikogram-pdf)
+
+* All floors raised to the versions that made the pure-Ruby pipeline
+  worker-safe: `required_ruby_version >= 3.4.0`; `pdfrb` is replaced by its
+  successor `eikogram-pdf` (`Eikogram::Pdf`, `~> 0.8, >= 0.8.15`, Context
+  architecture); `fontisan >= 0.4.64`, `fontist ~> 3.0`, `mml >= 2.4.20`
+  (lutaml 0.12 / moxml 0.6 underneath), `parsanol >= 1.8.21.2`,
+  `nokogiri ~> 1.19`, `rb_sys ~> 0.9.130`, `rexml >= 3.4.5`.
+* The renderer's main-Ractor guards are gone: `ConfigDrivenPipeline.render`
+  (REXML adapter, Eikogram renderer, Fontisan metrics and embedding, Mml
+  MathML) now runs inside a worker Ractor and produces byte-identical
+  output to the main Ractor, so `Arrolio::Parallel.map` can fan the
+  pure-Ruby pipeline out too. Only the registration APIs
+  (`Global.register`/`reset!`, `Flavor::Registry.register`/`reset!`) stay
+  main-Ractor only.
+* `Font::Resolver`'s Fontist step now calls the real Fontist 3 API
+  (`Fontist::SystemFont.find`, a read-only lookup of installed fonts — the
+  previous code called a `Fontist.manifest` API that never existed and was
+  silently swallowed). A worker resolves fonts once the application ran
+  `Fontist.publish_ractor_state!` in the main Ractor; without it the lookup
+  raises `Arrolio::RactorContractError` instead of resolving nothing.
+  Font installation is the application's boot phase, never a render-time
+  side effect.
+* `Renderer::Pdf` no longer writes page-level `/Resources`: eikogram-pdf
+  attaches fonts and images to the page-tree root and pages inherit them;
+  the pdfrb-era page-level dict shadowed the inherited fonts (text was
+  unextractable). Embedded fonts attach through the same
+  `Document::Pages#attach_resource`.
+* Cross-gem payloads cover Ruby 3.4/4.0/4.1 only (`RUBY_CC_VERSION
+  4.1.0:4.0.7:3.4.11`); the `stable-ruby-versions` matrix is
+  `[3.4, 4.0, 4.1]`.
+
 ### Added — 2026-12-25 (parallel fan-out over Ractors)
 
 * `Arrolio::Parallel` (`lib/arrolio/parallel.rb`): `render`, `render_pdfs`
@@ -14,8 +46,7 @@ All notable changes to the arrolio gem will be documented in this file.
   input order; a failing job raises `Arrolio::Parallel::WorkerError` with the
   job `index` and the worker's exception as `cause`. Without Ractors
   (JRuby, TruffleRuby, Windows) or with `workers: 1` the jobs run
-  sequentially. The pure-Ruby pipeline's REXML/Pdfrb/Fontisan/Mml/Fontist
-  steps stay main-Ractor-only (`RactorContractError`), as before.
+  sequentially.
 
 ### Changed — 2026-12-19 (PSM/PPS model languages parse through PARG)
 

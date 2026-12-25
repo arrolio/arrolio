@@ -45,7 +45,7 @@ jobs:
           supported-ruby-platforms: |
             exclude: [x64-mingw32]
           stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0, 4.1]
+            only: [3.4, 4.0, 4.1]
 
   native:
     name: Build native gems
@@ -87,7 +87,7 @@ jobs:
         id: cross-gem
         env:
           RCD_IMAGE: ghcr.io/arrolio/ruby-dock:${{ matrix.ruby-platform }}-4.1.0-preview2
-          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
+          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11"
         with:
           platform: ${{ matrix.ruby-platform }}
           # Build static libleptris for this container's target and export

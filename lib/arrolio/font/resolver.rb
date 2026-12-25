@@ -12,8 +12,12 @@ module Arrolio
     # Resolution order (first hit wins):
     #   1. FontManifest (explicit mapping in the flavor)
     #   2. font_paths from layout_spec (legacy explicit paths)
-    #   3. fontist manifest (if the +fontist+ gem is available at
-    #      runtime; otherwise this step is skipped silently)
+    #   3. fontist (if the +fontist+ gem is loaded at runtime): the
+    #      read-only installed-font lookup. A non-main Ractor needs the
+    #      application's boot phase (Fontist.publish_ractor_state!) to
+    #      have run in the main Ractor, otherwise the lookup raises
+    #      RactorContractError; when fontist is not loaded this step is
+    #      skipped silently
     #   4. PDF standard 14 fallback (e.g. "Helvetica" → built-in)
     #
     # Strict mode (strict: true) raises RenderError listing every
@@ -99,15 +103,29 @@ module Arrolio
         return nil unless @use_fontist
         return nil unless fontist_available?
 
-        Context.require_main_ractor!('Font resolution via Fontist in Font::Resolver',
-                                     reason: 'it uses Fontist, which cannot run in a non-main Ractor')
-        fontist_manifest = ::Fontist.manifest
-        fontist_manifest.install(family) unless fontist_manifest.any? { |e| e.name == family }
-        ::Fontist::Font.find(family).paths.first
-      rescue Arrolio::RactorContractError
-        raise
-      rescue StandardError
+        ::Fontist::SystemFont.find(family)&.first
+      rescue StandardError => e
+        raise contract_error_for_unpublished_fontist(e) if unpublished_boot_phase?(e)
+
         nil
+      end
+
+      # Fontist's own error for a worker that ran without the boot phase
+      # (Fontist.publish_ractor_state!); every other failure falls through
+      # to the next resolution step.
+      def unpublished_boot_phase?(error)
+        return false unless Object.const_defined?(:Fontist)
+
+        error.is_a?(::Fontist::Context::NotPublishedError)
+      end
+
+      def contract_error_for_unpublished_fontist(error)
+        Arrolio::RactorContractError.new(
+          'Font resolution via Fontist in Font::Resolver cannot run in a ' \
+          'non-main Ractor until the boot phase publishes Fontist\'s ' \
+          'state: call Fontist.publish_ractor_state! in the main Ractor ' \
+          "(#{error.message})"
+        )
       end
 
       def fontist_available?

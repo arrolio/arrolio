@@ -6,11 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Arrolio is the middle layer of a three-library stack for paged-media PDF generation in pure Ruby:
 
-- **`pdfrb`** (sibling gem, `~/src/claricle/pdfrb`) — pure-Ruby PDF byte format (streams, fonts, xref, encryption). No layout knowledge.
+- **`eikogram-pdf`** (sibling gem, `eikogram/eikogram-pdf-ruby`, `Eikogram::Pdf` — formerly `pdfrb`) — pure-Ruby PDF byte format (streams, fonts, xref, encryption) with its own Context architecture. No layout knowledge.
 - **`arrolio`** (this gem) — FOP-like paged layout: page templates, threaded flows, line/page breaking, tables, lists, SVG, page-model selection, running headers/footers. **Flavor-agnostic**: the gem knows nothing about any specific document format.
 - **`loom`** (separate gem, not yet built) — multi-target layout compiler (DSL → Arrolio IR, CSS, XSL-FO, IDML).
 
-Arrolio deliberately does NOT own: PDF byte format (Pdfrb), DSL authoring (Loom), multi-target compilation (Loom), the semantic content model (`metanorma-document` and friends — Arrolio defines a *contract*, not a parser), or **any flavor-specific artifact** (no OIML/ISO/IEC/BSI code, data, XSL, or YAML inside the gem).
+Arrolio deliberately does NOT own: PDF byte format (eikogram-pdf), DSL authoring (Loom), multi-target compilation (Loom), the semantic content model (`metanorma-document` and friends — Arrolio defines a *contract*, not a parser), or **any flavor-specific artifact** (no OIML/ISO/IEC/BSI code, data, XSL, or YAML inside the gem).
+
+Floors (owner decision, 2026-12-25): Ruby >= 3.4, eikogram-pdf >= 0.8.15, fontisan >= 0.4.64, fontist ~> 3.0, mml >= 2.4.20 (lutaml 0.12 / moxml 0.6 underneath), parsanol >= 1.8.21.2, rexml >= 3.4.5, nokogiri ~> 1.19, rb_sys ~> 0.9.130. Every one of these floors is Ractor-safe — that is why they are floors.
 
 ## The flavor-encapsulation invariant (non-negotiable)
 
@@ -46,7 +48,7 @@ Output::Page[]   ← medium-neutral contract between Engine and Renderer
         ↓  (render pass)
 Renderer::Pdf
         ↓
-PDF bytes (via Pdfrb)
+PDF bytes (via Eikogram::Pdf)
 ```
 
 **Output::Page[] is the only contract between Engine and Renderer.** The renderer must never make layout decisions — every coordinate, style, and content reference comes from the Output tree. Future renderers (PostScript, PPML, in-memory test canvas) walk the same tree.
@@ -62,9 +64,9 @@ Each layer is independently testable. Keep layer boundaries airtight: Content kn
 - **GLOBAL READ-ONLY content can be shared** across Ractors — `Global` entries, frozen constants (every `Arrolio` constant passes `Ractor.shareable?`; use `Ractor.make_shareable` for computed/nested tables), immutable value objects (`Native::Flavor`/`Metadata`/`Pipeline` are deep-frozen), the deep-frozen `LayoutSpec` with its `Style::Registry` (every style resolved at construction, nothing mutated afterwards), and the frozen shareable `Flavor::Registry` snapshot. Sharing is safe by construction, never by assumption; a non-main Ractor can only read constants holding shareable values. `ModelLanguage::Parser.artifact` publishes the sealed PARG artifact through `Global` on the main Ractor; a worker that parses before that builds a private copy on its own Context.
 - **CONTEXT information is NOT shared** unless explicitly useful and proven safe — caches, logger config, artifact caches and per-render state stay on the Context that owns them. Never pass a Context across a Ractor boundary. Renderer state (`Renderer::Pdf` ivars) is owned per renderer instance.
 - **No setup step**: `require 'arrolio'` calls `Arrolio::Context.warm!` on the requiring (main) Ractor, resolving the whole autoload tree and the native extension. Ractors can then use the public API directly (`Ractor.new { ... }`). `Context.warm!` remains available and idempotent.
-- **Parallel fan-out** goes through `Arrolio::Parallel` (`lib/arrolio/parallel.rb`): `render`/`render_pdfs`/`layout_jsons` over `Arrolio::Native`, or `map` with a block that respects Ruby's isolation rule (3.2–4.0: no outer captures, `ArgumentError`; 4.1+: shareable captures allowed, unshareable ones `Ractor::IsolationError`). One Ractor per job with `Ractor.select` and bounded `workers:` is the only messaging pattern that behaves the same across Rubies (`Ractor::Port` is 4.0+; loop-shaped workers intermittently deadlock on 3.3; `Ractor.select` deadlocks after a worker failure on 3.3, so 3.3 runs sequentially). Results are in input order; failures raise `Parallel::WorkerError` (`index`, `cause` = the worker's exception, rebuilt on the main Ractor). Without usable Ractors (JRuby, TruffleRuby, Windows, Ruby 3.3) or with `workers: 1` it degrades to sequential execution.
-- **Main-Ractor-only dependencies surface a contract error**: `Arrolio::RactorContractError` is raised from our own entry points when a non-main Ractor invokes REXML (`GenericAdapter#convert`, `Frontend::Fo`), Pdfrb (`Renderer::Pdf#render`), Fontisan (`FontScanner#build_index`, `TrueTypeMetrics.from_file`, `Font::Embedder`), Mml (`MathML::InlineRunExtractor`), Fontist (`Font::Resolver` — its lookup fallback must re-raise the contract error, never swallow it) or a registration API (`Global.register`/`reset!`, `Flavor::Registry.register`/`reset!`). These guards are not conservative — each dependency fails inside itself in a worker, and pre-warming on main does not help because the cached values are unshareable: REXML reads class variables (`REXML::Security.entity_expansion_limit` → `@@entity_expansion_limit`), Mml goes through the `Lutaml::Model::GlobalContext` Singleton, Pdfrb memoizes module ivars (`Pdfrb::Model::Type.eager_load!` → `@arlington_registry`, `Pdfrb::Font::GlyphList.@table`) and Fontisan memoizes `Fontisan::TrueTypeFont.@arg_processor`. Making the pure-Ruby pipeline worker-safe therefore needs upstream changes in those gems (shareable, load-time-frozen tables; no class variables/singletons), not changes here. Worker-safe: Parsanol >= 1.8.20.x (its own Context architecture; older pins are main-Ractor-only), AFM metrics (glyph names come from the gem's own shareable table, never from `Pdfrb::Font::GlyphList`, which lazily writes module state), YAML/Style/LayoutSpec loading, PSM/PPS/ModelLanguage parse+print, and the stateless native engine (`Arrolio::Native`, extension marked `rb_ext_ractor_safe(true)`, availability in the frozen `NATIVE_STATE` constant).
-- **Specs**: `spec/arrolio/ractor_conformance_spec.rb` (public API inside `Ractor.new` with no setup step, no main→worker leaks, contract errors) and `spec/arrolio/context_spec.rb`.
+- **Parallel fan-out** goes through `Arrolio::Parallel` (`lib/arrolio/parallel.rb`): `render`/`render_pdfs`/`layout_jsons` over `Arrolio::Native`, or `map` with any worker-safe API — including the whole pure-Ruby pipeline (`ConfigDrivenPipeline.render`). A block must respect Ruby's isolation rule (3.4: no outer captures, `ArgumentError`; 4.1+: shareable captures allowed, unshareable ones `Ractor::IsolationError`). One Ractor per job with `Ractor.select` and bounded `workers:` is the only messaging pattern that behaves the same across Rubies (`Ractor::Port` is 4.0+; loop-shaped workers intermittently deadlock on 3.3; `Ractor.select` deadlocks after a worker failure on 3.3, so 3.3 runs sequentially). Results are in input order; failures raise `Parallel::WorkerError` (`index`, `cause` = the worker's exception, rebuilt on the main Ractor). Without usable Ractors (JRuby, TruffleRuby, Windows, Ruby 3.3) or with `workers: 1` it degrades to sequential execution.
+- **The dependency floors are what make the pure-Ruby pipeline worker-safe** (no Arrolio guard remains on it): rexml >= 3.4.5 dropped the class-variable entity limit, eikogram-pdf >= 0.8.15 moved the PDF model to a Context architecture (its `Fonts`/`Images` attach to the page-tree root's `/Resources`), fontisan >= 0.4.64 stopped memoizing `TrueTypeFont.@arg_processor`, mml >= 2.4.20 runs on lutaml 0.12's Context instead of the `GlobalContext` Singleton. The only contract errors left: registration APIs (`Global.register`/`reset!`, `Flavor::Registry.register`/`reset!`) are main-Ractor only, and `Font::Resolver`'s Fontist lookup needs the application's boot phase — `Fontist.publish_ractor_state!` in the main Ractor; a worker without it gets `Arrolio::RactorContractError` (never a silently empty lookup). Fontist is never `require`d by the gem; a consumer that wants step 3 of the resolution chain loads it (and the default suite never does — `spec/arrolio/font/resolver_fontist_integration_spec.rb` runs it opt-in with `ARROLIO_FONTIST_SPEC=1`). Worker-safe by construction: AFM metrics (glyph names come from the gem's own shareable table), YAML/Style/LayoutSpec loading, PSM/PPS/ModelLanguage parse+print (Parsanol's own Context architecture), and the stateless native engine (`Arrolio::Native`, extension marked `rb_ext_ractor_safe(true)`, availability in the frozen `NATIVE_STATE` constant).
+- **Specs**: `spec/arrolio/ractor_conformance_spec.rb` (public API inside `Ractor.new` with no setup step, no main→worker leaks, the pure-Ruby pipeline in a worker, registration contract errors) and `spec/arrolio/context_spec.rb`.
 
 ## Project state (as of 2026-09-01)
 
@@ -75,7 +77,7 @@ What's in the gem (core, flavor-agnostic):
 - `lib/arroolio/generic_adapter.rb` — dispatch + document glue; per-concern conversion lives in included seams under `lib/arroolio/generic_adapter/` (FootnoteExtraction, TableConversion, InlineRunCollection, HeadingExtraction, ListConversion, MetadataExtraction, DocumentExtraction). Adding an element family = a module + one include.
 - `lib/arroolio/generic_flow_builder.rb` — `build()` + dispatch; per-family emission seams under `lib/arroolio/generic_flow_builder/` (Sequences, Terms, Notes, Figures, Lists, Bibliography, Tables).
 - `lib/arroolio/config_driven_pipeline.rb` — orchestrates adapter + flow builder + engine + renderer + ToC; resolves fonts via fontist (`FontScanner`).
-- `lib/arroolio/renderer/pdf.rb` — page emission; Pdfrb coupling points in `lib/arroolio/renderer/pdf/` (FontEmbedding, Assets, Metadata). The renderer never measures glyph widths — `Line::PlacedRun` carries `chunk_widths` from the breakers.
+- `lib/arroolio/renderer/pdf.rb` — page emission; Eikogram::Pdf coupling points in `lib/arroolio/renderer/pdf/` (FontEmbedding, Assets, Metadata). The renderer never measures glyph widths — `Line::PlacedRun` carries `chunk_widths` from the breakers.
 - `lib/arroolio/asset_resolver.rb`, `lib/arroolio/toc_builder.rb` — generic helpers (both with direct specs).
 - `exe/arrolio2pdf` — generic CLI taking a flavor directory argument.
 - `scripts/xsl_to_config.rb` — generates all three flavor YAML files from an XSL stylesheet.
@@ -119,7 +121,7 @@ bundle exec ruby scripts/xsl_to_config.rb path/to/flavor.xsl flavors/name
 
 The OIML reference PDF for r060/1 is at `~/src/mn/mn-samples-oiml/_site/documents/r060/1/document.pdf` (mn2pdf v2.55, 28 pages). The OIML fixture XML is at `~/src/mn/mn-samples-oiml/_site/documents/r060/1/document.presentation.xml`.
 
-`pdfrb` is pinned to a local path (`/Users/mulgogi/src/claricle/pdfrb`) in the Gemfile until it ships to RubyGems.
+`eikogram-pdf` comes from RubyGems (`~> 0.8, >= 0.8.15`); the source lives at `eikogram/eikogram-pdf-ruby` (`~/src/claricle/pdfrb` is the pre-rename checkout).
 
 ## Architectural conventions (non-negotiable)
 
@@ -144,9 +146,9 @@ When extending any layer, apply OCP/DRY/MECE strictly:
 - **Greedy line breaking** is the only breaker today. When Knuth-Plass lands (TODO 12), it plugs into `TextLayout::*` without touching flowables or the engine.
 - **Specs follow layer boundaries.** Each layer has its own spec directory; the `:e2e` tag is reserved for full-pipeline specs. The gem's own specs use the synthetic `spec/fixtures/flavors/sample/` flavor — they never depend on OIML.
 
-## Renderer/Pdfrb coupling notes
+## Renderer/Eikogram::Pdf coupling notes
 
-- `Renderer::Pdf#render_page` deliberately points each pdfrb page's `Resources` Hash at the catalog's. Pdfrb's `Fonts#add` attaches fonts to the *catalog* Resources, but each Page shadows with its own empty Hash — without this workaround, fonts are invisible to readers.
+- Fonts (`Document::Fonts#add`) and images (`Document::Images#add`) attach to the **page-tree root's** `/Resources` (`Document::Pages#attach_resource`), and pages inherit them (s7.7.3.2); the writer copies the root resources onto every page that lacks its own. The renderer therefore never sets a page-level `/Resources` — an empty page dict would shadow the inherited fonts (that was the pdfrb-era workaround, and it produced pages with no fonts under eikogram-pdf). Embedded fonts go through the same `attach_resource(:Font, key, ref)`.
 - Margin contract (see `Flowable`'s doc): TextFlowable (and HeadingFlowable) count `space_before/after` inside height/emit; List/Image/Table-based flowables do not — spacing around them travels as explicit Spacers. The engine collapses via `Engine::MarginCollapse`; do NOT unify without a dedicated re-tuning session (decoded in TODO 96).
 - Header/footer styling comes from `layout_spec.yml` (`header_footer:` block); font resolution goes through fontist (`FontScanner`) with AFM fallback for the 14 standard fonts.
 - Parity workflow: `bundle exec rake parity:check` / `parity:diff PAGE=N`; drift-map tooling and diagnostic cautions live in TODO 96.

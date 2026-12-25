@@ -6,7 +6,7 @@ require 'tmpdir'
 
 module Arrolio
   module Renderer
-    # Walks Output::Page[] and emits PDF bytes via Pdfrb. Supports
+    # Walks Output::Page[] and emits PDF bytes via Eikogram::Pdf. Supports
     # font embedding: pass +font_paths:+ as a Hash mapping the
     # Style#font_name string to a TTF path, and the renderer will
     # subset + embed each font for the codepoints actually used
@@ -26,9 +26,7 @@ module Arrolio
       attr_reader :document, :fonts
 
       def initialize
-        Context.require_main_ractor!('PDF rendering in Renderer::Pdf',
-                                     reason: 'it uses Pdfrb, which cannot run in a non-main Ractor')
-        @document = Pdfrb::Document.new
+        @document = Eikogram::Pdf::Document.new
         @fonts = FontRegistry.new(@document)
         @images = {}
         @font_paths = {}
@@ -76,13 +74,13 @@ module Arrolio
 
 
       def render_page(output_page)
-        pdfrb_page = @document.pages.add(media_box: [0, 0,
-                                                     output_page.width,
-                                                     output_page.height])
-        catalog = @document.catalog
-        catalog.value[:Resources] ||= { Font: {} }
-        pdfrb_page.value[:Resources] = catalog.value[:Resources]
-        canvas = pdfrb_page.canvas
+        page = @document.pages.add(media_box: [0, 0,
+                                               output_page.width,
+                                               output_page.height])
+        # Fonts and XObjects attach to the page-tree root's /Resources
+        # (s7.7.3.2) and pages inherit them; a page-level dict would
+        # shadow the inherited resources.
+        canvas = page.canvas
         render_cover_logo(canvas, output_page) if output_page.template_role == :cover && @logo_ref
         render_page_title(canvas, output_page) if output_page.title_text
         render_header_footer(canvas, output_page) unless output_page.template_role == :cover
@@ -90,7 +88,7 @@ module Arrolio
         (output_page.static_regions.values + output_page.regions.values).each do |region|
           region.placed_boxes.each { |box| render_box(canvas, box) }
         end
-        @link_annotator.flush(pdfrb_page)
+        @link_annotator.flush(page)
       end
 
       # Footnote bodies occupy the zone the engine reserved at the
@@ -108,9 +106,9 @@ module Arrolio
       end
 
       def invoke_xobject_op
-        return Pdfrb::Content::Operator::InvokeXObject if defined?(Pdfrb::Content::Operator::InvokeXObject)
+        return Eikogram::Pdf::Content::Operator::InvokeXObject if defined?(Eikogram::Pdf::Content::Operator::InvokeXObject)
 
-        @invoke_xobject_class ||= Class.new(Pdfrb::Content::Operator::Base) do
+        @invoke_xobject_class ||= Class.new(Eikogram::Pdf::Content::Operator::Base) do
           def self.name = 'Do'
         end
       end
