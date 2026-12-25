@@ -74,7 +74,7 @@ end
 
 == Native engine
 
-Precompiled native gems (Ruby 3.2–4.0 on Linux x86_64/aarch64, macOS
+Precompiled native gems (Ruby 3.2–4.1 on Linux x86_64/aarch64, macOS
 arm64/x86_64 and Windows mingw ucrt x64/arm64) bundle the Rust engine as
 `arrolio_native`. The typed Ruby API is `Arrolio::Native`:
 
@@ -96,6 +96,42 @@ A flavor directory path (`String` or `Pathname`) is accepted in place of a
 `Flavor` object. `Arrolio::Native.available?` reports whether the compiled
 extension loaded; otherwise the pure-Ruby engine remains the reference.
 Specifications: https://www.arrolio.org/docs/
+
+== Parallel rendering with Ractors
+
+`Arrolio::Parallel` fans documents out over Ractors: every job runs on its
+own Ractor with its own `Arrolio::Context`, while read-only content (the
+flavor, glyph tables, the sealed grammar artifact, `Arrolio::Global`
+entries) is shared. Results come back in input order, concurrency is
+bounded by `workers:` (default: one per processor), and a failing job fails
+the call with `Arrolio::Parallel::WorkerError` (its `cause` is the job's
+exception, its `index` the job's position).
+
+[source,ruby]
+----
+require "arrolio"
+
+flavor = Arrolio::Native::Flavor.load("/path/to/flavor", name: "sample")
+pdfs    = Arrolio::Parallel.render_pdfs(xmls, flavor, workers: 4)
+layouts = Arrolio::Parallel.layout_jsons(xmls, flavor)
+svg     = Arrolio::Parallel.render(xmls, flavor, method: :render_svg_pages)
+
+widths = Arrolio::Parallel.map(strings) do |text|
+  Arrolio::GlyphMeasurer.new(font_name: "Helvetica").width_of_string(text, font_size: 12)
+end
+----
+
+A `map` block may capture only shareable outer values (Ruby 3.2–4.0 reject
+any outer local variable, Ruby 4.1+ shares shareable ones and rejects
+unshareable ones) and may call only worker-safe API: the native engine, AFM metrics, `LayoutSpec`
+and `Style` loading, and the PSM/PPS model languages. The pure-Ruby
+pipeline's XML conversion (REXML), PDF rendering (Pdfrb), TTF metrics
+(Fontisan), MathML (Mml) and Fontist resolution raise
+`Arrolio::RactorContractError` inside a job because those libraries keep
+module-level state; run them on the main Ractor. Without usable Ractors (JRuby,
+TruffleRuby, Windows, Ruby 3.3 — whose `Ractor.select` deadlocks after a
+worker failure) or with `workers: 1` the jobs run sequentially with the same
+results.
 
 == Where Arrolio's responsibilities end
 
