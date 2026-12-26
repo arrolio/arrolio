@@ -54,13 +54,15 @@ Gem::Specification.new do |spec|
   spec.extensions = ['ext/arrolio_native/extconf.rb']
 
   spec.add_dependency 'eikogram-pdf', '~> 0.8', '>= 0.8.15'
-  spec.add_dependency 'fontisan', '~> 0.4', '>= 0.4.66'
+  spec.add_dependency 'fontisan', '~> 0.4', '>= 0.4.67'
   spec.add_dependency 'fontist', '~> 3.0'
   spec.add_dependency 'leptris', '~> 1.10', '>= 1.10.12.0'
-  # lutaml arrives through mml. 0.12.48 regressed its platform gems to
-  # Ruby < 4.1.dev (0.12.47 is < 4.2.dev), which pushes Ruby 4.1 installs
-  # onto a source build that fails (lutaml/lutaml#1957). Keep the resolution
-  # on the 4.1-capable release until that is restored.
+  # lutaml arrives through mml. 0.12.49 restored the Ruby 4.1 platform gems
+  # for Linux/macOS only: its x64/aarch64-mingw-ucrt gems stay capped at
+  # < 4.1.dev until magnus carries the 64-bit rb_len_t (lutaml/lutaml#1957),
+  # which pushes a Ruby 4.1 Windows install onto a source build that fails.
+  # 0.12.47 is < 4.2.dev on every platform — stay on it until lutaml ships
+  # 4.1-capable mingw-ucrt gems.
   spec.add_dependency 'lutaml', '>= 0.12.44', '< 0.12.48'
   spec.add_dependency 'mml', '~> 2.4', '>= 2.4.20'
   spec.add_dependency 'moxml', '~> 0.6', '>= 0.6.72'
