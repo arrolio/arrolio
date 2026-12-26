@@ -51,6 +51,23 @@ permissions:
   id-token: write
   pull-requests: write
 
+# The cross-build image: rake-compiler-dock 1.13.0 (2026-12-26) is the stable
+# line that cross-compiles Ruby 4.1.0 final: its images carry the 4.1.0 (ABI 8)
+# cross rubies next to 4.0.7 / 3.4.11, and every 1.13.0-mri-<platform> base is
+# on ghcr.io. The published rbsys/* images are still built from the 1.12 line
+# (rb_sys 0.9.130 pins rake-compiler-dock 1.12.0, whose 4.1 is preview1 ABI 5),
+# so each native job builds oxidize-rb/rb-sys's image recipe at the pinned
+# commit on the 1.13.0 base (actions/rb-sys-dock-image). This replaces the
+# ghcr.io/arrolio/ruby-dock overlay that added the 4.1.0 final cross-ruby to
+# the rbsys 1.13 images.
+#
+# The recipe installs the floating `stable` toolchain; pin the compiler the
+# shipped binaries are built with instead (bump deliberately, not passively).
+env:
+  RB_SYS_DOCK_BASE: "1.13.0"
+  RB_SYS_DOCK_RECIPE_REV: "89f7dd964034567155c3dbf9a296402058659a1e"
+  RB_SYS_DOCK_RUST_TOOLCHAIN: "1.100.1"
+
 jobs:
   # Version management job
   prepare-version:
@@ -249,27 +266,20 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Ruby 4.1 platform gems use our ghcr.io/arrolio/ruby-dock images:
-      # rbsys/*:docker-rake-compiler-dock-1.13 was built from the Ruby
-      # 4.1.0-preview1 cross-ruby (RUBY_ABI_VERSION 7), while Ruby 4.1.0
-      # final is ABI 8 (binaries fail with "incompatible ABI version of
-      # binary"). The images add the 4.1.0 final cross-ruby; see .github/dock
-      # and .github/workflows/dock-image.yml. RUBY_CC_VERSION is passed
-      # directly because rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
-      # whose resolver map predates 4.1. rake-compiler-dock#224 tracks the
-      # stable 1.13.0 release with Ruby 4.1.0 (rake-compiler-dock#222,
-      # PR #226 — waiting on the Docker Hub ruby:4.1 images and the Alpine
-      # build); once it ships, drop the overlay and point at the official
-      # docker-rake-compiler-dock-1.13.0 image.
-      - name: Log in to GitHub Container Registry
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # Ruby 4.1 platform gems build on the rake-compiler-dock 1.13.0 image
+      # (workflow-level comment): RUBY_CC_VERSION is passed directly because
+      # rb_sys 0.9.130 pins rake-compiler-dock 1.12.0, whose resolver map
+      # predates 4.1.
+      - uses: ./.github/actions/rb-sys-dock-image
+        with:
+          platform: ${{ matrix.ruby-platform }}
+          base: ${{ env.RB_SYS_DOCK_BASE }}
+          recipe-rev: ${{ env.RB_SYS_DOCK_RECIPE_REV }}
+          rust-toolchain: ${{ env.RB_SYS_DOCK_RUST_TOOLCHAIN }}
 
       - uses: oxidize-rb/actions/cross-gem@v1.5.0
         id: cross-gem
         env:
-          RCD_IMAGE: ghcr.io/arrolio/ruby-dock:${{ matrix.ruby-platform }}-4.1.0
           RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11"
         with:
           platform: ${{ matrix.ruby-platform }}
