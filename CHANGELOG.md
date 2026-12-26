@@ -4,6 +4,25 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — 2026-12-26 (rake-compiler-dock 1.13.0 dock images; fontisan 0.4.67)
+
+* The Ruby 4.1 native payloads are cross-built on the rake-compiler-dock
+  1.13.0 stable base (released 2026-12-26): the `rb-sys-dock-image` action
+  builds oxidize-rb/rb-sys's docker/ Dockerfiles at a pinned commit on the
+  official `ghcr.io/rake-compiler/rake-compiler-dock-image:1.13.0-mri-<platform>`
+  bases and exports RCD_IMAGE; the `ghcr.io/arrolio/ruby-dock` overlay
+  (`dock-image.yml`, `.github/dock`) is dropped. The 1.13.0 images carry
+  the Ruby 4.1.0 final cross-rubies (ABI 8) and the upstream osxcross
+  shebang fix (rake-compiler-dock#223).
+* `fontisan >= 0.4.67`: Fontisan is worker-safe on Ruby 4.1
+  (fontist/fontisan#485 — no more `class_eval` in
+  `BinData::BasePrimitive#method_missing` in a worker); the two
+  Fontisan-in-a-worker specs are ungated on Ruby 4.1.
+* The lutaml pin stays (`>= 0.12.44, < 0.12.48`): 0.12.49 restored the Ruby
+  4.1 platform gems for Linux/macOS only — its `x64/aarch64-mingw-ucrt`
+  gems are still capped `< 4.1.dev` until magnus carries the 64-bit
+  `rb_len_t` — while 0.12.47 is `< 4.2.dev` on every platform.
+
 ### Changed — 2026-12-26 (nokogiri removed; Ruby 4.1.0 final payload)
 
 * `scripts/xsl_to_config.rb` parses the XSL stylesheet through

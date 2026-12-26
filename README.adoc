@@ -4,7 +4,7 @@ FOP-like paged layout engine for Ruby. Renders to PDF via the sibling
 https://github.com/eikogram/eikogram-pdf-ruby[eikogram-pdf] gem (`Eikogram::Pdf`).
 
 Requires Ruby >= 3.4 and Ractor-safe dependency floors: eikogram-pdf >= 0.8.15,
-fontisan >= 0.4.66, fontist ~> 3.0, leptris >= 1.10.12.0, mml >= 2.4.20,
+fontisan >= 0.4.67, fontist ~> 3.0, leptris >= 1.10.12.0, mml >= 2.4.20,
 moxml >= 0.6.72, parsanol >= 1.8.21.2, rexml >= 3.4.5.
 
 == What this is
