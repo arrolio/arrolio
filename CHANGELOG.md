@@ -4,7 +4,7 @@ All notable changes to the arrolio gem will be documented in this file.
 
 ## [Unreleased]
 
-### Changed — 2026-12-26 (nokogiri removed: moxml over the leptris adapter)
+### Changed — 2026-12-26 (nokogiri removed; Ruby 4.1.0 final payload)
 
 * `scripts/xsl_to_config.rb` parses the XSL stylesheet through
   `Moxml.parse(..., adapter: :leptris)` instead of Nokogiri; the generated
@@ -14,6 +14,13 @@ All notable changes to the arrolio gem will be documented in this file.
   `leptris >= 1.10.12.0` are direct dependencies. (nokogiri 1.19.8 caps at
   Ruby `< 4.1.dev`, so this was the last arrolio-owned 4.1 install
   blocker.)
+* The Ruby 4.1 payload is now cross-built from the released Ruby 4.1.0
+  (`ghcr.io/arrolio/ruby-dock:<platform>-4.1.0`), no longer from
+  4.1.0-preview2: `ruby/setup-ruby` v1.350.0 installs 4.1.0 final in CI,
+  so the 4.1 smoke jobs and the rake matrix run the real 4.1.0. The dock
+  overlay stays until rake-compiler-dock ships a stable 1.13.0 with
+  Ruby 4.1.0 (rake-compiler-dock#222, PR #226); the workflow comments
+  carry that tracker.
 
 ### Changed — 2026-12-25 (deterministic output, shareable Content::Document, Ruby 4.1.0, fontisan 0.4.66)
 
