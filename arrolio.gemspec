@@ -57,6 +57,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'fontisan', '~> 0.4', '>= 0.4.66'
   spec.add_dependency 'fontist', '~> 3.0'
   spec.add_dependency 'leptris', '~> 1.10', '>= 1.10.12.0'
+  # lutaml arrives through mml. 0.12.48 regressed its platform gems to
+  # Ruby < 4.1.dev (0.12.47 is < 4.2.dev), which pushes Ruby 4.1 installs
+  # onto a source build that fails (lutaml/lutaml#1957). Keep the resolution
+  # on the 4.1-capable release until that is restored.
+  spec.add_dependency 'lutaml', '>= 0.12.44', '< 0.12.48'
   spec.add_dependency 'mml', '~> 2.4', '>= 2.4.20'
   spec.add_dependency 'moxml', '~> 0.6', '>= 0.6.72'
   spec.add_dependency 'parsanol', '~> 1.8', '>= 1.8.21.2'

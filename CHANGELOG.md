@@ -21,6 +21,11 @@ All notable changes to the arrolio gem will be documented in this file.
   overlay stays until rake-compiler-dock ships a stable 1.13.0 with
   Ruby 4.1.0 (rake-compiler-dock#222, PR #226); the workflow comments
   carry that tracker.
+* `lutaml >= 0.12.44, < 0.12.48` is pinned: lutaml 0.12.48 (2026-12-26)
+  regressed its platform gems to Ruby `< 4.1.dev` (0.12.47 allows
+  `< 4.2.dev`), which pushes Ruby 4.1 installs onto a source build that
+  fails (lutaml/lutaml#1957). The constraint goes away once lutaml ships
+  4.1-capable platform gems again.
 
 ### Changed — 2026-12-25 (deterministic output, shareable Content::Document, Ruby 4.1.0, fontisan 0.4.66)
 
